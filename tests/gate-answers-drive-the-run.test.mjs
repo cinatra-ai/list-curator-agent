@@ -699,7 +699,8 @@ const SNAPSHOTS = {
   // The schema review's form sends the scrape schema as text (cinatra#5851): an
   // approve whose text is not a JSON object reads "invalid", and the review is asked again.
   schema_decision_parse: { type: "scrape-schema", keys: ["type", "instructions", "outputSchema", "seedUrls", "snapshotAt"], schemaText: true },
-  list_decision_parse: { type: "final-list", keys: ["type", "listName", "memberRefs", "memberCount", "snapshotAt"] },
+  // An approve needs a list name (cinatra#5851): one given blank is none, and is not replaced by the name shown.
+  list_decision_parse: { type: "final-list", keys: ["type", "listName", "memberRefs", "memberCount", "snapshotAt"], nameText: true },
 };
 
 /** One strict JSON token; the same regular expression runs in jq (Oniguruma) and here. */
@@ -725,17 +726,35 @@ const STRICT_DEF =
 
 function EXPECTED_PROGRAM(snapshot) {
   const program = BASE_PROGRAM(snapshot);
-  if (!snapshot.schemaText) return program;
   const tail = 'if type == "object" and keys_unsorted == ["answer", "shown"] ';
   const at = program.indexOf(tail);
-  return (
-    program.slice(0, at) +
-    'def schematext: if type == "object" and (.outputSchemaText | type) == "string" ' +
-    'and ((.outputSchemaText | strict | length == 1 and (.[0] | type) == "object") | not) then "bad" else "fine" end; ' +
-    `(${program.slice(at)}) as $v ` +
-    '| if $v == "approve" and (.answer | textverdict(if type == "object" and keys_unsorted == ["text", "attachments"] ' +
-    'then (.text | textverdict(schematext)) else schematext end)) == "bad" then "invalid" else $v end'
-  );
+  const readEach = (def) =>
+    `(.answer | textverdict(if type == "object" and keys_unsorted == ["text", "attachments"] then (.text | textverdict(${def})) else ${def} end))`;
+  if (snapshot.schemaText) {
+    // An approve whose scrape schema text is not one JSON object, or whose seed page text has no line, is "invalid".
+    return (
+      program.slice(0, at) +
+      TEXTLINES_DEF +
+      'def schematext: if type == "object" and (((.outputSchemaText | type) == "string" ' +
+      'and ((.outputSchemaText | strict | length == 1 and (.[0] | type) == "object") | not)) ' +
+      'or ((.seedUrlsText | type) == "string" and (.seedUrlsText | textlines | length) == 0)) then "bad" else "fine" end; ' +
+      `(${program.slice(at)}) as $v ` +
+      `| if $v == "approve" and ${readEach("schematext")} == "bad" then "invalid" else $v end`
+    );
+  }
+  if (snapshot.nameText) {
+    // An approve with a list name that is given blank, or with none given and none shown, is "invalid".
+    return (
+      program.slice(0, at) +
+      'def nametext: if type != "object" or (.listName | type) != "string" then "fine" ' +
+      'elif (.listName | test("[^ \\\\t\\\\n\\\\r]")) then "named" ' +
+      `elif keys_unsorted == ${JSON.stringify(snapshot.keys).replaceAll(",", ", ")} and .type == "${snapshot.type}" then "fine" else "bad" end; ` +
+      `(${program.slice(at)}) as $v ` +
+      `| if $v == "approve" and (${readEach("nametext")} as $n | $n == "bad" or ($n != "named" and ` +
+      '((.shown.listName | type) != "string" or (.shown.listName | test("[^ \\\\t\\\\n\\\\r]") | not)))) then "invalid" else $v end'
+    );
+  }
+  return program;
 }
 
 function BASE_PROGRAM(snapshot) {
@@ -792,15 +811,15 @@ const VALUES = {
         "seedUrls",
         NONBLANK_DEF + TEXTLINES_DEF,
         'type == "array" and length > 0 and all(.[]; nonblank)',
-        '(if ($g | type) == "object" and ($g.seedUrlsText | type) == "string" and ($g.seedUrlsText | textlines | length > 0) ' +
+        '(if ($g | type) == "object" and ($g.seedUrlsText | type) == "string" ' +
           "then ($g.seedUrlsText | textlines) else .shown.seedUrls end)",
       ),
       default: [],
       twin: (g, shown) => {
         if (Array.isArray(g?.seedUrls) && g.seedUrls.length > 0 && g.seedUrls.every(isNonBlank)) return g.seedUrls;
-        // The form's seed pages: one per line, each without the spaces around it, blank lines left out.
-        const lines = typeof g?.seedUrlsText === "string" ? textLines(g.seedUrlsText) : [];
-        return lines.length > 0 ? lines : shown?.seedUrls;
+        // The form's seed pages: one per line, each without the spaces around it, blank lines left out. A text
+        // with no line is no seed page, never the pages shown (an approve with it is "invalid").
+        return typeof g?.seedUrlsText === "string" ? textLines(g.seedUrlsText) : shown?.seedUrls;
       },
     },
     outputSchema: {
@@ -923,15 +942,34 @@ function jqVerdict(wrapped, snapshot) {
   const top = (v) => (isObject(v) && sameList(Object.keys(v), ["text", "attachments"]) ? textVerdict(v.text, verdict) : verdict(v));
   if (!isObject(wrapped) || !sameList(Object.keys(wrapped), ["answer", "shown"])) return "unknown";
   const read = textVerdict(wrapped.answer, top);
-  if (!snapshot.schemaText || read !== "approve") return read;
-  // An approve whose scrape schema text is not one strict JSON object is "invalid".
-  const schemaText = (x) => {
-    if (!isObject(x) || typeof x.outputSchemaText !== "string") return "fine";
-    const parsed = strictParse(x.outputSchemaText);
-    return parsed.length === 1 && isObject(parsed[0]) ? "fine" : "bad";
-  };
-  const topText = (v) => (isObject(v) && sameList(Object.keys(v), ["text", "attachments"]) ? textVerdict(v.text, schemaText) : schemaText(v));
-  return textVerdict(wrapped.answer, topText) === "bad" ? "invalid" : read;
+  if (read !== "approve") return read;
+  const readEach = (check) =>
+    textVerdict(wrapped.answer, (v) => (isObject(v) && sameList(Object.keys(v), ["text", "attachments"]) ? textVerdict(v.text, check) : check(v)));
+  if (snapshot.schemaText) {
+    // An approve whose scrape schema text is not one strict JSON object, or whose seed page text has no line, is "invalid".
+    const schemaText = (x) => {
+      if (!isObject(x)) return "fine";
+      if (typeof x.outputSchemaText === "string") {
+        const parsed = strictParse(x.outputSchemaText);
+        if (!(parsed.length === 1 && isObject(parsed[0]))) return "bad";
+      }
+      return typeof x.seedUrlsText === "string" && textLines(x.seedUrlsText).length === 0 ? "bad" : "fine";
+    };
+    return readEach(schemaText) === "bad" ? "invalid" : read;
+  }
+  if (snapshot.nameText) {
+    // An approve with a list name given blank (the host's snapshot aside), or with none given and none shown, is "invalid".
+    const nameText = (x) => {
+      if (!isObject(x) || typeof x.listName !== "string") return "fine";
+      if (/[^ \t\n\r]/.test(x.listName)) return "named";
+      return sameList(Object.keys(x), snapshot.keys) && x.type === snapshot.type ? "fine" : "bad";
+    };
+    const n = readEach(nameText);
+    const shownName = wrapped.shown?.listName;
+    const noneShown = typeof shownName !== "string" || !/[^ \t\n\r]/.test(shownName);
+    return n === "bad" || (n !== "named" && noneShown) ? "invalid" : read;
+  }
+  return read;
 }
 
 /** The twin of `given`: the answer as a parsed value, inside the attachment envelope its text; else null. */
@@ -1040,6 +1078,14 @@ const SHOWN_DEF = String.raw`def shown: explode | map(if (. < 32 and . != 9 and 
 const CLEAN_DEF = String.raw`def clean: gsub("[[:cntrl:]]"; " "); `;
 const CAPPED_DEF = String.raw`def capped: . as $lines | (reduce range(0; $lines | length) as $i ({out: [], n: 0, more: 0}; if .more == 0 and (.n + ($lines[$i] | length) + 1) <= 1900 then .out += [$lines[$i]] | .n += (($lines[$i] | length) + 1) else .more += 1 end)) | (.out | join("\n")) + (if .more > 0 then "\n… and \(.more) more" else "" end); `;
 const ASKED_AGAIN_SENTENCE = "The scrape schema you approved is not a JSON object, so it was not taken. Correct the schema, then decide again.";
+const NO_SEEDS_SENTENCE = "No seed page was given, so the plan was not taken. Add at least one address, one per line, then decide again.";
+const NO_NAME_SENTENCE = "No list name was given, so the list was not created. Enter a name for the list, then decide again.";
+/** A text the person wrote, carried into the review asked again (a long field's characters), else empty. */
+const carried = (x, name) => {
+  const g = lenientGiven(x.answer);
+  return x.verdict === "invalid" && isObject(g) && typeof g[name] === "string" ? shownInField(g[name]) : "";
+};
+const oneLine = (s) => mapCodes(s, (n) => !(n < 32 || (n >= 127 && n <= 159)));
 
 const TEXT_STEPS = {
   schema_texts: {
@@ -1067,8 +1113,37 @@ const TEXT_STEPS = {
     },
     problem: {
       default: "",
-      program: `if .verdict == "invalid" then "${ASKED_AGAIN_SENTENCE}" else "" end`,
-      twin: (x) => (x.verdict === "invalid" ? ASKED_AGAIN_SENTENCE : ""),
+      program:
+        GIVEN_TEXT_DEF + TEXTLINES_DEF +
+        String.raw`if .verdict != "invalid" then "" else (given | type == "object" and (.seedUrlsText | type) == "string" and (.seedUrlsText | textlines | length) == 0) as $noseeds | (given | type == "object" and ((.outputSchemaText | type) != "string" or ((.outputSchemaText | try fromjson catch null) | type) == "object")) as $schemaok | [if $noseeds then "${NO_SEEDS_SENTENCE}" else empty end, if $noseeds and $schemaok then empty else "${ASKED_AGAIN_SENTENCE}" end] | join(" ") end`,
+      twin: (x) => {
+        if (x.verdict !== "invalid") return "";
+        const g = lenientGiven(x.answer);
+        const noSeeds = isObject(g) && typeof g.seedUrlsText === "string" && textLines(g.seedUrlsText).length === 0;
+        let schemaOk = false;
+        if (isObject(g)) {
+          if (typeof g.outputSchemaText !== "string") schemaOk = true;
+          else {
+            try {
+              schemaOk = isObject(JSON.parse(g.outputSchemaText));
+            } catch {
+              schemaOk = false;
+            }
+          }
+        }
+        return [...(noSeeds ? [NO_SEEDS_SENTENCE] : []), ...(noSeeds && schemaOk ? [] : [ASKED_AGAIN_SENTENCE])].join(" ");
+      },
+    },
+    // The texts the person wrote are carried into the review asked again, never lost.
+    instructions: {
+      default: "",
+      program: GIVEN_TEXT_DEF + SHOWN_DEF + String.raw`if .verdict == "invalid" and (given | type) == "object" and (given.instructions | type) == "string" then (given.instructions | shown) else "" end`,
+      twin: (x) => carried(x, "instructions"),
+    },
+    note: {
+      default: "",
+      program: GIVEN_TEXT_DEF + SHOWN_DEF + String.raw`if .verdict == "invalid" and (given | type) == "object" and (given.note | type) == "string" then (given.note | shown) else "" end`,
+      twin: (x) => carried(x, "note"),
     },
     plan: {
       default: "",
@@ -1081,6 +1156,28 @@ const TEXT_STEPS = {
     },
   },
   list_texts: {
+    // The list name the run started with, or on the review asked again the one the person wrote.
+    listName: {
+      default: "",
+      program:
+        GIVEN_TEXT_DEF +
+        String.raw`def oneline: explode | map(if . < 32 or (. >= 127 and . <= 159) then 32 else . end) | implode; if .verdict == "invalid" and (given | type) == "object" and (given.listName | type) == "string" then (given.listName | oneline) else (.listName | if type == "string" then oneline else "" end) end`,
+      twin: (x) => {
+        const g = lenientGiven(x.answer);
+        if (x.verdict === "invalid" && isObject(g) && typeof g.listName === "string") return oneLine(g.listName);
+        return typeof x.listName === "string" ? oneLine(x.listName) : "";
+      },
+    },
+    note: {
+      default: "",
+      program: GIVEN_TEXT_DEF + SHOWN_DEF + String.raw`if .verdict == "invalid" and (given | type) == "object" and (given.note | type) == "string" then (given.note | shown) else "" end`,
+      twin: (x) => carried(x, "note"),
+    },
+    problem: {
+      default: "",
+      program: `if .verdict == "invalid" then "${NO_NAME_SENTENCE}" else "" end`,
+      twin: (x) => (x.verdict === "invalid" ? NO_NAME_SENTENCE : ""),
+    },
     membersText: {
       default: "The members could not be read.",
       program:
@@ -1178,7 +1275,7 @@ function nextOf(nodeId, branch, controlEdges = control) {
   return edges[0].to_node.$component_ref;
 }
 
-function runFlow(answers, flow = oas, canned = CANNED) {
+function runFlow(answers, flow = oas, canned = CANNED, startInputs = START_INPUTS) {
   const flowRefs = flow.$referenced_components;
   const flowControl = flow.control_flow_connections ?? [];
   const flowData = flow.data_flow_connections ?? [];
@@ -1248,7 +1345,7 @@ function runFlow(answers, flow = oas, canned = CANNED) {
     switch (node.component_type) {
       case "StartNode": {
         const values = {};
-        for (const input of node.inputs) values[input.title] = Object.hasOwn(START_INPUTS, input.title) ? START_INPUTS[input.title] : input.default;
+        for (const input of node.inputs) values[input.title] = Object.hasOwn(startInputs, input.title) ? startInputs[input.title] : input.default;
         record(values);
         // After the record, so that an edge from the start into the start is
         // checked against what the start wrote.
@@ -1352,21 +1449,66 @@ describe("the reviews' forms show the proposal and the collection as text (cinat
       outputSchemaText: '{"type":"object","title":"z"}',
       plan: "p lan",
       problem: "",
+      instructions: "",
+      note: "",
     });
   });
 
-  it("asks the plan review again with the person's own texts and the sentence, and drops the sentence after a revise", () => {
-    const bad = '{"seedUrlsText":"https://example.test/mine","outputSchemaText":"{\\"type\\": ","decision":"approve"}';
+  it("asks the plan review again with every text the person wrote and the sentence, and drops them after a revise", () => {
+    const bad = JSON.stringify({
+      seedUrlsText: "https://example.test/mine\nhttps://example.test/too",
+      outputSchemaText: '{"type": ',
+      instructions: "Read the team page only.",
+      decision: "approve",
+      note: "Fix the schema later",
+    });
     const asked = runFlow([bad], oas).pauses;
     expect(asked.map((p) => p.step)).toEqual(["schema_gate", "schema_gate"]);
     expect(asked[1].inputs).toEqual({
-      seedUrlsText: "https://example.test/mine",
+      seedUrlsText: "https://example.test/mine\nhttps://example.test/too",
       outputSchemaText: '{"type": ',
       plan: "p",
       problem: ASKED_AGAIN_SENTENCE,
+      instructions: "Read the team page only.",
+      note: "Fix the schema later",
     });
     const revised = runFlow([bad, '{"decision":"revise","note":"again"}'], oas).pauses;
-    expect(revised[2].inputs).toEqual({ seedUrlsText: "https://example.test/a", outputSchemaText: '{"type":"object"}', plan: "p", problem: "" });
+    expect(revised[2].inputs).toEqual({
+      seedUrlsText: "https://example.test/a",
+      outputSchemaText: '{"type":"object"}',
+      plan: "p",
+      problem: "",
+      instructions: "",
+      note: "",
+    });
+  });
+
+  it("asks the plan review again when every seed page was cleared, never running with the pages shown", () => {
+    const cleared = JSON.stringify({ seedUrlsText: " \n\t", outputSchemaText: '{"type":"object"}', instructions: "Only the team page", decision: "approve" });
+    const asked = runFlow([cleared], oas).pauses;
+    expect(asked.map((p) => p.step)).toEqual(["schema_gate", "schema_gate"]);
+    expect(asked[1].inputs).toMatchObject({
+      seedUrlsText: " \n\t",
+      outputSchemaText: '{"type":"object"}',
+      instructions: "Only the team page",
+      problem: NO_SEEDS_SENTENCE,
+    });
+    const both = JSON.stringify({ seedUrlsText: "", outputSchemaText: "nope", decision: "approve" });
+    expect(runFlow([both], oas).pauses[1].inputs.problem).toBe(`${NO_SEEDS_SENTENCE} ${ASKED_AGAIN_SENTENCE}`);
+  });
+
+  it("asks the list review again on an approve with no list name, with the texts the person wrote and the sentence", () => {
+    const unnamed = JSON.stringify({ listName: "  ", decision: "approve", note: "Name it later" });
+    const result = runFlow(['{"decision":"approve"}', unnamed], oas);
+    expect(result.pauses.map((p) => p.step)).toEqual(["schema_gate", "list_gate", "list_gate"]);
+    expect(result.pauses[2].inputs).toMatchObject({ listName: "  ", note: "Name it later", problem: NO_NAME_SENTENCE });
+    expect(result.calls.map((c) => c.step)).toEqual(["propose", "collect"]);
+    // With no name given and none the run started with, an approve is asked again too.
+    const noStartName = runFlow(['{"decision":"approve"}', '{"decision":"approve"}'], oas, CANNED, { ...START_INPUTS, listName: "" });
+    expect(noStartName.pauses.map((p) => p.step)).toEqual(["schema_gate", "list_gate", "list_gate"]);
+    expect(noStartName.pauses[2].inputs.problem).toBe(NO_NAME_SENTENCE);
+    // A reject needs no name.
+    expect(runFlow(['{"decision":"approve"}', '{"decision":"reject","listName":""}'], oas).messages.map((m) => m.id)).toEqual(["list_declined"]);
   });
 
   it("an approve with a schema text that is a JSON object is no reason to ask again", () => {
@@ -1387,6 +1529,8 @@ describe("the reviews' forms show the proposal and the collection as text (cinat
       listName: "CTOs",
       dispatchedRunsText: "web-scrape — completed",
       failuresText: "Row 3: company-discovery — no match\nRow ?: ",
+      note: "",
+      problem: "",
     });
   });
 
@@ -1404,7 +1548,14 @@ describe("the reviews' forms show the proposal and the collection as text (cinat
   it("follows only the pinned programs of the text steps", () => {
     const node = refs.list_texts;
     const text = JSON.stringify({ candidateMembers: [], dispatchedRuns: [], failures: [] });
-    expect(textsLikeTheStep(node, text)).toEqual({ membersText: "No member was collected.", failuresText: "", dispatchedRunsText: "" });
+    expect(textsLikeTheStep(node, text)).toEqual({
+      membersText: "No member was collected.",
+      failuresText: "",
+      dispatchedRunsText: "",
+      listName: "",
+      note: "",
+      problem: "",
+    });
     expect(() => textsLikeTheStep({ ...node, output_values: { ...node.output_values, membersText: ".candidateMembers" } }, text)).toThrow();
     expect(() => textsLikeTheStep({ ...node, outputs: node.outputs.slice(1) }, text)).toThrow();
     expect(() => textsLikeTheStep({ ...node, retry: true }, text)).toThrow();
@@ -1710,7 +1861,8 @@ describe("the closing message tells what happened after create", () => {
 describe("the step trace reads the parse step the way the runtime does", () => {
   const node = refs.list_decision_parse;
   const snap = SNAPSHOTS.list_decision_parse;
-  const read = (answer) => jqVerdict({ answer, shown: {} }, snap);
+  // A name is shown, so that an approve reads as approve (without one it is "invalid", read in its own test).
+  const read = (answer) => jqVerdict({ answer, shown: { listName: "n" } }, snap);
   const j = (v) => JSON.stringify(v);
   const envelope = (text) => j({ text, attachments: [] });
 
@@ -1733,7 +1885,22 @@ describe("the step trace reads the parse step the way the runtime does", () => {
 
   it("does not read the verdict from a text without the values shown", () => {
     expect(parseLikeTheStep(node, JSON.stringify({ answer: '{"decision":"approve"}' })).verdict).toBe("unknown");
-    expect(parseLikeTheStep(node, JSON.stringify({ answer: '{"decision":"approve"}', shown: {} })).verdict).toBe("approve");
+    expect(parseLikeTheStep(node, JSON.stringify({ answer: '{"decision":"approve"}', shown: { listName: "n" } })).verdict).toBe("approve");
+  });
+
+  it("reads an approve with no list name as invalid: one given blank, or none given and none shown", () => {
+    const at = (answer, shown) => parseLikeTheStep(node, JSON.stringify({ answer, shown })).verdict;
+    expect(at('{"decision":"approve"}', {})).toBe("invalid");
+    expect(at('{"decision":"approve"}', { listName: " " })).toBe("invalid");
+    expect(at('{"decision":"approve","listName":" \\t "}', { listName: "n" })).toBe("invalid");
+    expect(at(envelope('{"decision":"approve","listName":""}'), { listName: "n" })).toBe("invalid");
+    expect(at('[Approved by operator]', {})).toBe("invalid");
+    expect(at('{"decision":"approve","listName":"m"}', {})).toBe("approve");
+    // The host's own snapshot with a blank name means no edit, and the name shown stands.
+    expect(at('{"type":"final-list","listName":"","memberRefs":[],"memberCount":0,"snapshotAt":"t"}', { listName: "n" })).toBe("approve");
+    // A reject or a revise needs no name.
+    expect(at('{"decision":"reject","listName":""}', {})).toBe("reject");
+    expect(at('{"decision":"revise"}', {})).toBe("revise");
   });
 
   it("refuses a text that the extractor would not read whole", () => {

@@ -104,7 +104,16 @@ const GATES = [
     // An approval whose scrape schema text is not a JSON object asks the review again (cinatra#5851).
     askedAgain: "schema_texts_wrap",
   },
-  { name: "list review", suffix: ":final-list-review:input", guarded: "create", proposer: "collect", shown: ["listName"], values: ["listName"] },
+  {
+    name: "list review",
+    suffix: ":final-list-review:input",
+    guarded: "create",
+    proposer: "collect",
+    shown: ["listName"],
+    values: ["listName"],
+    // An approval with no list name asks the review again (cinatra#5851).
+    askedAgain: "list_texts_wrap",
+  },
 ];
 
 for (const gate of GATES) {
@@ -226,7 +235,7 @@ describe("the decision step reads the parsed answer", () => {
     }
   });
 
-  it("asks the schema review again on invalid, through the step that writes its texts, and never reaches collect", () => {
+  it("asks each review again on invalid, through the step that writes its texts, and never reaches the step it guards", () => {
     for (const gate of GATES.filter((g) => g.askedAgain)) {
       const node = review(gate.suffix);
       const { branch } = branchOf(node.id);

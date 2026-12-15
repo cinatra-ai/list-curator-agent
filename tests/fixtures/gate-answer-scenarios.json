@@ -2825,10 +2825,11 @@
     ]
   },
   {
-    "name": "edits: a blank list name runs with the name shown",
+    "name": "edits: a blank list name is no name: the list review is asked again, and an approve without a name then runs with the name shown",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\",\"listName\":\" \\t \"}"
+      "{\"decision\":\"approve\",\"listName\":\" \\t \"}",
+      "{\"decision\":\"approve\"}"
     ],
     "runs": [
       "propose",
@@ -3202,9 +3203,10 @@
     ]
   },
   {
-    "name": "form: blank seed page lines run with the seed pages shown",
+    "name": "form: seed page lines that are all blank are no seed page: the review is asked again, never run with the pages shown",
     "answers": [
-      "{\"seedUrlsText\":\" \\n\\t\\n\",\"outputSchemaText\":\"{\\\"type\\\":\\\"object\\\"}\",\"instructions\":\"\",\"decision\":\"approve\",\"note\":\"\"}",
+      "{\"seedUrlsText\":\" \\n\\t\\n\",\"outputSchemaText\":\"{\\\"type\\\":\\\"object\\\"}\",\"instructions\":\"Read the team page only.\",\"decision\":\"approve\",\"note\":\"\"}",
+      "{\"seedUrlsText\":\"https://example.test/edited-1\",\"outputSchemaText\":\"{\\\"type\\\":\\\"object\\\"}\",\"instructions\":\"Read the team page only.\",\"decision\":\"approve\",\"note\":\"\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -3220,11 +3222,47 @@
         "call": 0,
         "inputs": {
           "seedUrls": [
-            "https://example.test/a"
-          ]
+            "https://example.test/edited-1"
+          ],
+          "instructions": "Read the team page only."
         }
       }
     ]
+  },
+  {
+    "name": "form: a list name given blank is asked again, and the name then given reaches create",
+    "answers": [
+      "{\"decision\":\"approve\"}",
+      "{\"listName\":\"\",\"decision\":\"approve\",\"note\":\"\"}",
+      "{\"listName\":\"Renamed\",\"decision\":\"approve\",\"note\":\"\"}"
+    ],
+    "runs": [
+      "propose",
+      "collect",
+      "create"
+    ],
+    "ends": "curation_summary",
+    "message": "1 members were added to the list. s",
+    "receives": [
+      {
+        "step": "create",
+        "call": 0,
+        "inputs": {
+          "listName": "Renamed"
+        }
+      }
+    ]
+  },
+  {
+    "name": "form: a reject with every seed page cleared ends the run",
+    "answers": [
+      "{\"seedUrlsText\":\"\",\"outputSchemaText\":\"\",\"decision\":\"reject\"}"
+    ],
+    "runs": [
+      "propose"
+    ],
+    "ends": "schema_declined",
+    "message": "You declined the scrape plan, so the run stopped before collecting any member and before creating a list."
   },
   {
     "name": "form: an approve whose schema text is no JSON object asks the review again; the corrected schema reaches collect",

@@ -103,7 +103,10 @@ describe("the parse step gives a value for every output on a text it reads", () 
       expect(sourcesOf("schema_gate", `${field}Text`)).toEqual([`schema_texts.${field}Text`]);
     }
     expect(sourcesOf("list_answer_wrap", "listName")).toEqual(["start.listName"]);
-    expect(sourcesOf("list_gate", "listName")).toEqual(["start.listName"]);
+    // The review shows the name the run started with through list_texts, which on a review asked again
+    // shows the name the person wrote instead (cinatra#5851).
+    expect(sourcesOf("list_texts_wrap", "listName")).toEqual(["start.listName"]);
+    expect(sourcesOf("list_gate", "listName")).toEqual(["list_texts.listName"]);
   });
 });
 
