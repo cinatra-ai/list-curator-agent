@@ -1449,16 +1449,21 @@
               "decision": {
                 "type": "string",
                 "title": "Decision",
-                "enum": [
-                  "approve",
-                  "revise",
-                  "reject"
+                "oneOf": [
+                  {
+                    "const": "approve",
+                    "title": "Approve the plan"
+                  },
+                  {
+                    "const": "revise",
+                    "title": "Send it back for revision"
+                  },
+                  {
+                    "const": "reject",
+                    "title": "Reject the run"
+                  }
                 ],
-                "x-enum-titles": [
-                  "Approve the plan",
-                  "Send it back for revision",
-                  "Reject the run"
-                ],
+                "x-required": true,
                 "description": "Approve this step, send it back for revision, or reject the run."
               },
               "note": {
@@ -2072,16 +2077,21 @@
               "decision": {
                 "type": "string",
                 "title": "Decision",
-                "enum": [
-                  "approve",
-                  "revise",
-                  "reject"
+                "oneOf": [
+                  {
+                    "const": "approve",
+                    "title": "Create the list"
+                  },
+                  {
+                    "const": "revise",
+                    "title": "Send it back for revision"
+                  },
+                  {
+                    "const": "reject",
+                    "title": "Reject the run"
+                  }
                 ],
-                "x-enum-titles": [
-                  "Create the list",
-                  "Send it back for revision",
-                  "Reject the run"
-                ],
+                "x-required": true,
                 "description": "Approve this step, send it back for revision, or reject the run."
               },
               "note": {

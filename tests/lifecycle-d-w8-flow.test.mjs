@@ -90,8 +90,16 @@ test("(11) the two reviews are real pauses, not a promise inside one step", () =
     assert.equal(pause.metadata.cinatra.requiresApproval, true, `the "${pause.id}" pause asks for no approval`);
     const schema = pause.metadata.cinatra.inputMessageSchema;
     assert.equal(schema["x-renderer"], undefined);
-    assert.deepEqual(schema.properties.decision.enum, ["approve", "revise", "reject"]);
-    assert.equal(schema.properties.decision["x-enum-titles"].length, 3, "each answer of the decision has its label");
+    // The decision's declared form (cinatra#5851): `oneOf` of { const, title } answers, required by its own `x-required`.
+    const decision = schema.properties.decision;
+    assert.deepEqual(decision.oneOf.map((a) => a.const), ["approve", "revise", "reject"]);
+    for (const answer of decision.oneOf) {
+      assert.deepEqual(Object.keys(answer).sort(), ["const", "title"], "each answer is exactly its value and its label");
+      assert.ok(typeof answer.title === "string" && answer.title.trim() !== "", "each answer of the decision has its label");
+    }
+    assert.equal(decision["x-required"], true);
+    assert.equal(decision.enum, undefined, "the decision is not the generic form's select");
+    assert.equal(Object.hasOwn(decision, "default"), false, "nothing is chosen in advance");
     assert.ok(schema.required.includes("decision"), "the decision is required");
   }
 });
