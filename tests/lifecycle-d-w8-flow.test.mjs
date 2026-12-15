@@ -83,11 +83,16 @@ function walk() {
 test("(11) the two reviews are real pauses, not a promise inside one step", () => {
   const pauses = nodesOfType("InputMessageNode");
   assert.equal(pauses.length, 2, "the run does not stop twice");
-  const screens = pauses.map((p) => p.metadata.cinatra.renderer);
-  assert.deepEqual(screens.sort(), [...oas.metadata.cinatra.hitlScreens].sort());
+  // Both pauses are forms Cinatra draws (cinatra#5851): no screen of this package's own.
+  assert.deepEqual(pauses.map((p) => p.metadata.cinatra.renderer), [undefined, undefined]);
+  assert.deepEqual(oas.metadata.cinatra.hitlScreens, []);
   for (const pause of pauses) {
     assert.equal(pause.metadata.cinatra.requiresApproval, true, `the "${pause.id}" pause asks for no approval`);
-    assert.deepEqual(pause.metadata.cinatra.inputMessageSchema.properties.decision.enum, ["approve", "revise", "reject"]);
+    const schema = pause.metadata.cinatra.inputMessageSchema;
+    assert.equal(schema["x-renderer"], undefined);
+    assert.deepEqual(schema.properties.decision.enum, ["approve", "revise", "reject"]);
+    assert.equal(schema.properties.decision["x-enum-titles"].length, 3, "each answer of the decision has its label");
+    assert.ok(schema.required.includes("decision"), "the decision is required");
   }
 });
 
@@ -114,11 +119,13 @@ test("(11) the list approval guards the list's creation and its membership", () 
 test("(11) the scrape schema is approved before anything is collected", () => {
   const order = walk();
   assert.ok(order.indexOf("schema_gate") < order.indexOf("collect"), "collection starts before the schema is approved");
-  assert.ok(hasEdge("propose", "schema_gate"));
+  // propose's proposal reaches the review as the texts of its form (cinatra#5851).
+  assert.ok(hasEdge("propose", "schema_texts_wrap") && hasEdge("schema_texts_wrap", "schema_texts") && hasEdge("schema_texts", "schema_gate"));
   assert.ok(approveLeads("schema_gate", "collect"));
   const gate = refs.schema_gate;
-  assert.ok(gate.metadata.cinatra.inputMessageSchema.properties.outputSchema, "the schema review is not fed the schema");
-  assert.ok(hasDataEdge("propose.outputSchema", "schema_gate.outputSchema"));
+  assert.ok(gate.metadata.cinatra.inputMessageSchema.properties.outputSchemaText, "the schema review is not fed the schema");
+  assert.ok(hasDataEdge("propose.outputSchema", "schema_texts_wrap.outputSchema"));
+  assert.ok(hasDataEdge("schema_texts.outputSchemaText", "schema_gate.outputSchemaText"));
 });
 
 test("(11) the seeds, the member kind and the list name are fields the person may set", () => {

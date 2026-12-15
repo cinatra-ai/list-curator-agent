@@ -64,10 +64,9 @@ function assertRecordedFreeForm(prop, where) {
   );
 }
 
-// The consumer: FailureItem in src/list-curator-final-list-renderer.tsx reads
-// {rowIndex, stage, error, accountId} off every entry of `failures`. collect's
-// failures reaches that renderer through list_gate; create's echoes the same
-// rows into curation_summary.
+// The consumers: list_texts writes collect's failures as the list review's
+// read-only fact from {rowIndex, stage, error} of every entry; create echoes
+// the same rows, accountId included, into curation_summary.
 const FAILURE_MEMBERS = ["accountId", "error", "rowIndex", "stage"];
 
 test("collect / failures declares the members its renderer reads", () => {

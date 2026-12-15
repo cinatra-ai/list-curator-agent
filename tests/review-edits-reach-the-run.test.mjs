@@ -98,7 +98,9 @@ describe("the parse step gives a value for every output on a text it reads", () 
   it("hands the wrap step the same values that the review showed", () => {
     for (const field of ["seedUrls", "outputSchema"]) {
       expect(sourcesOf("schema_answer_wrap", field)).toEqual([`propose.${field}`]);
-      expect(sourcesOf("schema_gate", field)).toEqual([`propose.${field}`]);
+      // The review shows them as the texts schema_texts writes from the same proposal.
+      expect(sourcesOf("schema_texts_wrap", field)).toEqual([`propose.${field}`]);
+      expect(sourcesOf("schema_gate", `${field}Text`)).toEqual([`schema_texts.${field}Text`]);
     }
     expect(sourcesOf("list_answer_wrap", "listName")).toEqual(["start.listName"]);
     expect(sourcesOf("list_gate", "listName")).toEqual(["start.listName"]);
@@ -110,7 +112,7 @@ describe("the review's input schema says what the person can edit", () => {
 
   it("does not declare an editable value of the scrape-plan review read-only", () => {
     const props = schemaOf("schema_gate");
-    for (const field of ["outputSchema", "seedUrls", "instructions"]) {
+    for (const field of ["outputSchemaText", "seedUrlsText", "instructions"]) {
       expect(props[field], `${field} is declared`).toBeTruthy();
       expect(props[field].readOnly, `${field} is editable`).toBeUndefined();
     }
@@ -122,7 +124,8 @@ describe("the review's input schema says what the person can edit", () => {
 
   it("keeps a value that the screen does not edit read-only", () => {
     expect(schemaOf("schema_gate").plan.readOnly).toBe(true);
-    for (const field of ["candidateMembers", "dispatchedRuns", "failures"]) {
+    expect(schemaOf("schema_gate").problem.readOnly).toBe(true);
+    for (const field of ["membersText", "dispatchedRunsText", "failuresText"]) {
       expect(schemaOf("list_gate")[field].readOnly, field).toBe(true);
     }
   });

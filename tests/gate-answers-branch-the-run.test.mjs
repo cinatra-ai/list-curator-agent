@@ -28,10 +28,10 @@ const control = oas.control_flow_connections ?? [];
 const data = oas.data_flow_connections ?? [];
 const endId = Object.values(refs).find((n) => n.component_type === "EndNode")?.id;
 
-/** The review whose screen ends with `suffix`. */
+/** The review whose surface id ends with `suffix`. */
 function review(suffix) {
   const found = Object.values(refs).filter(
-    (n) => n.component_type === "InputMessageNode" && String(n.metadata?.cinatra?.renderer ?? "").endsWith(suffix),
+    (n) => n.component_type === "InputMessageNode" && String(n.metadata?.cinatra?.a2uiSurfaceId ?? "").endsWith(suffix),
   );
   expect(found, `exactly one ${suffix} review`).toHaveLength(1);
   return found[0];
@@ -96,13 +96,15 @@ function routed(branch, decision) {
 const GATES = [
   {
     name: "schema review",
-    suffix: ":scrape-schema-review",
+    suffix: ":schema-review:input",
     guarded: "collect",
     proposer: "propose",
     shown: ["seedUrls", "outputSchema"],
     values: ["seedUrls", "outputSchema", "instructions"],
+    // An approval whose scrape schema text is not a JSON object asks the review again (cinatra#5851).
+    askedAgain: "schema_texts_wrap",
   },
-  { name: "list review", suffix: ":final-list-review", guarded: "create", proposer: "collect", shown: ["listName"], values: ["listName"] },
+  { name: "list review", suffix: ":final-list-review:input", guarded: "create", proposer: "collect", shown: ["listName"], values: ["listName"] },
 ];
 
 for (const gate of GATES) {
@@ -211,21 +213,49 @@ describe("the decision step reads the parsed answer", () => {
     }
   });
 
-  it("passes on approve, revise and reject only, and gives anything else a value the branch does not map", () => {
+  it("passes on approve, revise and reject only (and invalid where the review is asked again), and gives anything else a value the branch does not map", () => {
     for (const gate of GATES) {
       const { reader, branch } = branchOf(review(gate.suffix).id);
       const template = String(reader.template);
-      for (const decision of ["approve", "revise", "reject"]) {
+      for (const decision of ["approve", "revise", "reject", ...(gate.askedAgain ? ["invalid"] : [])]) {
         expect(template).toContain(`if verdict == '${decision}' -%}${decision}`);
       }
+      expect(template.includes("'invalid'")).toBe(Boolean(gate.askedAgain));
       expect(template).toContain("{%- else -%}unknown{%- endif -%}");
       expect(routed(branch, "unknown")).toBe("default");
+    }
+  });
+
+  it("asks the schema review again on invalid, through the step that writes its texts, and never reaches collect", () => {
+    for (const gate of GATES.filter((g) => g.askedAgain)) {
+      const node = review(gate.suffix);
+      const { branch } = branchOf(node.id);
+      expect(routed(branch, "invalid")).toBe("invalid");
+      expect(target(branch.id, "invalid")).toBe(gate.askedAgain);
+      const again = reachable(gate.askedAgain);
+      expect(again.has(node.id)).toBe(true);
+      // From the step that writes the texts, the run reaches the review before collect.
+      const before = (from, stop) => {
+        const seen = new Set([from]);
+        const queue = [from];
+        while (queue.length > 0) {
+          const current = queue.shift();
+          if (current === stop) continue;
+          for (const e of control) {
+            if (e.from_node.$component_ref !== current || seen.has(e.to_node.$component_ref)) continue;
+            seen.add(e.to_node.$component_ref);
+            queue.push(e.to_node.$component_ref);
+          }
+        }
+        return seen;
+      };
+      expect(before(gate.askedAgain, node.id).has(gate.guarded)).toBe(false);
     }
   });
 });
 
 describe("the list review says what the flow keeps", () => {
-  const node = review(":final-list-review");
+  const node = review(":final-list-review:input");
 
   it("no longer promises that nothing is written before the approval", () => {
     expect(node.metadata.cinatra.description).not.toMatch(/Nothing is written to the CRM before you approve/);

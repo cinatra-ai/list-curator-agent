@@ -3122,5 +3122,175 @@
         }
       }
     ]
+  },
+  {
+    "name": "form: the plan review's texts and the list name reach both steps",
+    "answers": [
+      "{\"seedUrlsText\":\" https://example.test/edited-1 \\n\\n\\thttps://example.test/edited-2\\r\\n\",\"outputSchemaText\":\"{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"name\\\":{\\\"type\\\":\\\"string\\\"}}}\",\"instructions\":\"Read the team page only.\",\"decision\":\"approve\",\"note\":\"\"}",
+      "{\"listName\":\"Renamed\",\"decision\":\"approve\",\"note\":\"\"}"
+    ],
+    "runs": [
+      "propose",
+      "collect",
+      "create"
+    ],
+    "ends": "curation_summary",
+    "message": "1 members were added to the list. s",
+    "receives": [
+      {
+        "step": "collect",
+        "call": 0,
+        "inputs": {
+          "seedUrls": [
+            "https://example.test/edited-1",
+            "https://example.test/edited-2"
+          ],
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "instructions": "Read the team page only."
+        }
+      },
+      {
+        "step": "create",
+        "call": 0,
+        "inputs": {
+          "listName": "Renamed"
+        }
+      }
+    ]
+  },
+  {
+    "name": "form: the texts as the form shows them unchanged run with the proposal",
+    "answers": [
+      "{\"seedUrlsText\":\"https://example.test/a\",\"outputSchemaText\":\"{\\\"type\\\":\\\"object\\\"}\",\"instructions\":\"\",\"decision\":\"approve\",\"note\":\"\"}",
+      "{\"listName\":\"CTOs\",\"decision\":\"approve\",\"note\":\"\"}"
+    ],
+    "runs": [
+      "propose",
+      "collect",
+      "create"
+    ],
+    "ends": "curation_summary",
+    "message": "1 members were added to the list. s",
+    "receives": [
+      {
+        "step": "collect",
+        "call": 0,
+        "inputs": {
+          "seedUrls": [
+            "https://example.test/a"
+          ],
+          "outputSchema": {
+            "type": "object"
+          },
+          "instructions": ""
+        }
+      },
+      {
+        "step": "create",
+        "call": 0,
+        "inputs": {
+          "listName": "CTOs"
+        }
+      }
+    ]
+  },
+  {
+    "name": "form: blank seed page lines run with the seed pages shown",
+    "answers": [
+      "{\"seedUrlsText\":\" \\n\\t\\n\",\"outputSchemaText\":\"{\\\"type\\\":\\\"object\\\"}\",\"instructions\":\"\",\"decision\":\"approve\",\"note\":\"\"}",
+      "{\"decision\":\"approve\"}"
+    ],
+    "runs": [
+      "propose",
+      "collect",
+      "create"
+    ],
+    "ends": "curation_summary",
+    "message": "1 members were added to the list. s",
+    "receives": [
+      {
+        "step": "collect",
+        "call": 0,
+        "inputs": {
+          "seedUrls": [
+            "https://example.test/a"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "form: an approve whose schema text is no JSON object asks the review again; the corrected schema reaches collect",
+    "answers": [
+      "{\"seedUrlsText\":\"https://example.test/edited-1\",\"outputSchemaText\":\"{\\\"type\\\": \",\"instructions\":\"\",\"decision\":\"approve\",\"note\":\"\"}",
+      "{\"seedUrlsText\":\"https://example.test/edited-1\",\"outputSchemaText\":\"{\\\"type\\\": \\\"object\\\"}\",\"instructions\":\"\",\"decision\":\"approve\",\"note\":\"\"}",
+      "{\"decision\":\"approve\"}"
+    ],
+    "runs": [
+      "propose",
+      "collect",
+      "create"
+    ],
+    "ends": "curation_summary",
+    "message": "1 members were added to the list. s",
+    "receives": [
+      {
+        "step": "collect",
+        "call": 0,
+        "inputs": {
+          "seedUrls": [
+            "https://example.test/edited-1"
+          ],
+          "outputSchema": {
+            "type": "object"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "form: a schema text that is a JSON list asks the review again; a reject then ends the run",
+    "answers": [
+      "{\"outputSchemaText\":\"[]\",\"decision\":\"approve\"}",
+      "{\"outputSchemaText\":\"[]\",\"decision\":\"reject\"}"
+    ],
+    "runs": [
+      "propose"
+    ],
+    "ends": "schema_declined",
+    "message": "You declined the scrape plan, so the run stopped before collecting any member and before creating a list."
+  },
+  {
+    "name": "form: a schema text that is no JSON object in the attachment envelope asks the review again",
+    "answers": [
+      "{\"text\":\"{\\\"outputSchemaText\\\":\\\"nope\\\",\\\"decision\\\":\\\"approve\\\"}\",\"attachments\":[]}",
+      "{\"decision\":\"approve\"}",
+      "{\"decision\":\"approve\"}"
+    ],
+    "runs": [
+      "propose",
+      "collect",
+      "create"
+    ],
+    "ends": "curation_summary",
+    "message": "1 members were added to the list. s",
+    "receives": [
+      {
+        "step": "collect",
+        "call": 0,
+        "inputs": {
+          "outputSchema": {
+            "type": "object"
+          }
+        }
+      }
+    ]
   }
 ]
