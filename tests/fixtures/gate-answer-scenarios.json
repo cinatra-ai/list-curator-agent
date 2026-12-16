@@ -2825,10 +2825,11 @@
     ]
   },
   {
-    "name": "edits: a blank list name runs with the name shown",
+    "name": "edits: a blank list name is no name: the list review is asked again, and an approve without a name then runs with the name shown",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\",\"listName\":\" \\t \"}"
+      "{\"decision\":\"approve\",\"listName\":\" \\t \"}",
+      "{\"decision\":\"approve\"}"
     ],
     "runs": [
       "propose",
@@ -3122,5 +3123,125 @@
         }
       }
     ]
+  },
+  {
+    "name": "form: both approves take the proposal and the list name exactly as shown",
+    "answers": [
+      "{\"decision\":\"approve\",\"note\":\"\"}",
+      "{\"decision\":\"approve\",\"note\":\"\"}"
+    ],
+    "runs": [
+      "propose",
+      "collect",
+      "create"
+    ],
+    "ends": "curation_summary",
+    "message": "1 members were added to the list. s",
+    "receives": [
+      {
+        "step": "collect",
+        "call": 0,
+        "inputs": {
+          "seedUrls": [
+            "https://example.test/a"
+          ],
+          "outputSchema": {
+            "type": "object"
+          },
+          "instructions": ""
+        }
+      },
+      {
+        "step": "create",
+        "call": 0,
+        "inputs": {
+          "listName": "CTOs"
+        }
+      }
+    ]
+  },
+  {
+    "name": "form: texts an answer still carries edit nothing: the approve takes the proposal as shown",
+    "answers": [
+      "{\"seedUrlsText\":\"https://example.test/other\",\"outputSchemaText\":\"{\\\"x\\\":1}\",\"listName\":\"Other\",\"decision\":\"approve\",\"note\":\"\"}",
+      "{\"decision\":\"approve\",\"note\":\"\"}"
+    ],
+    "runs": [
+      "propose",
+      "collect",
+      "create"
+    ],
+    "ends": "curation_summary",
+    "message": "1 members were added to the list. s",
+    "receives": [
+      {
+        "step": "collect",
+        "call": 0,
+        "inputs": {
+          "seedUrls": [
+            "https://example.test/a"
+          ],
+          "outputSchema": {
+            "type": "object"
+          },
+          "instructions": ""
+        }
+      }
+    ]
+  },
+  {
+    "name": "form: a plan revise hands its note to propose, which proposes again",
+    "answers": [
+      "{\"decision\":\"revise\",\"note\":\"Only European companies\"}",
+      "{\"decision\":\"approve\",\"note\":\"\"}",
+      "{\"decision\":\"approve\",\"note\":\"\"}"
+    ],
+    "runs": [
+      "propose",
+      "propose",
+      "collect",
+      "create"
+    ],
+    "ends": "curation_summary",
+    "message": "1 members were added to the list. s",
+    "note": {
+      "step": "propose",
+      "call": 1,
+      "input": "reviewAnswer",
+      "contains": "Only European companies"
+    }
+  },
+  {
+    "name": "form: a list revise hands its note to collect, which collects again",
+    "answers": [
+      "{\"decision\":\"approve\",\"note\":\"\"}",
+      "{\"decision\":\"revise\",\"note\":\"Leave out the agencies\"}",
+      "{\"decision\":\"approve\",\"note\":\"\"}"
+    ],
+    "runs": [
+      "propose",
+      "collect",
+      "collect",
+      "create"
+    ],
+    "ends": "curation_summary",
+    "message": "1 members were added to the list. s",
+    "note": {
+      "step": "collect",
+      "call": 1,
+      "input": "reviewAnswer",
+      "contains": "Leave out the agencies"
+    }
+  },
+  {
+    "name": "form: a plan reject ends the run",
+    "answers": [
+      "{\"decision\":\"reject\",\"note\":\"wrong pages\"}"
+    ],
+    "runs": [
+      "propose"
+    ],
+    "ends": "schema_declined",
+    "message": "You declined the scrape plan, so the run stopped before collecting any member and before creating a list."
   }
 ]

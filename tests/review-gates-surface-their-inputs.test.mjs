@@ -42,29 +42,36 @@ describe("the review gates hand their inputs to the screen", () => {
     }
   });
 
-  it("each review gate takes the values that its screen reads", () => {
-    expect(titles(refs.schema_gate)).toEqual(expect.arrayContaining(["outputSchema", "seedUrls"]));
-    expect(titles(refs.list_gate)).toEqual(
-      expect.arrayContaining(["candidateMembers", "listName", "failures"]),
+  it("each review gate takes the values that its form shows", () => {
+    expect(titles(refs.schema_gate)).toEqual(
+      expect.arrayContaining(["outputSchemaText", "seedUrlsText", "plan", "problem"]),
     );
-  });
-
-  it("the scrape gate takes plan from propose, the key by which its screen tells a proposal", () => {
-    // This test checks that `propose` declares the output `plan`, that
-    // `schema_gate` declares the input `plan`, and that edges from `propose`
-    // feed the gate's inputs `outputSchema`, `seedUrls` and `plan`.
-    expect(refs.propose.outputs.map((output) => output.title)).toContain("plan");
-    expect(titles(refs.schema_gate)).toContain("plan");
-    for (const key of ["outputSchema", "seedUrls", "plan"]) {
-      expect(edges).toContain(`propose ${key} schema_gate ${key}`);
+    expect(titles(refs.list_gate)).toEqual(
+      expect.arrayContaining(["membersText", "listName", "failuresText", "dispatchedRunsText"]),
+    );
+    // Every input is a property of the form the step asks with.
+    for (const gate of gates) {
+      const shown = Object.keys(gate.metadata.cinatra.inputMessageSchema.properties);
+      expect(shown).toEqual(expect.arrayContaining(titles(gate)));
     }
   });
 
-  it("the start inputs declare no key of a review gate, except the two that its message replaces", () => {
+  it("the scrape gate takes the proposal as text through schema_texts", () => {
+    // propose's seed pages, scrape schema and plan reach the gate through the
+    // step that writes them as the form's texts.
+    for (const key of ["outputSchema", "seedUrls", "plan"]) {
+      expect(edges).toContain(`propose ${key} schema_texts_wrap ${key}`);
+    }
+    for (const key of ["outputSchemaText", "seedUrlsText", "plan", "problem"]) {
+      expect(edges).toContain(`schema_texts ${key} schema_gate ${key}`);
+    }
+  });
+
+  it("the start inputs declare no key of a review gate, except the one that its message replaces", () => {
     const start = Object.values(refs).find((node) => node.component_type === "StartNode");
     const shared = titles(start).filter((title) =>
       gates.some((gate) => titles(gate).includes(title)),
     );
-    expect(shared.sort()).toEqual(["listName", "seedUrls"]);
+    expect(shared.sort()).toEqual(["listName"]);
   });
 });

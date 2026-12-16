@@ -98,32 +98,39 @@ describe("the parse step gives a value for every output on a text it reads", () 
   it("hands the wrap step the same values that the review showed", () => {
     for (const field of ["seedUrls", "outputSchema"]) {
       expect(sourcesOf("schema_answer_wrap", field)).toEqual([`propose.${field}`]);
-      expect(sourcesOf("schema_gate", field)).toEqual([`propose.${field}`]);
+      // The review shows them as the texts schema_texts writes from the same proposal.
+      expect(sourcesOf("schema_texts_wrap", field)).toEqual([`propose.${field}`]);
+      expect(sourcesOf("schema_gate", `${field}Text`)).toEqual([`schema_texts.${field}Text`]);
     }
-    expect(sourcesOf("list_answer_wrap", "listName")).toEqual(["start.listName"]);
-    expect(sourcesOf("list_gate", "listName")).toEqual(["start.listName"]);
+    // The list name is the run's own listName input when given, else the name propose proposed; the review shows
+    // it and the parse step falls back to it, so create writes exactly the name shown (cinatra#5851).
+    expect(sourcesOf("list_texts_wrap", "listName")).toEqual(["start.listName"]);
+    expect(sourcesOf("list_texts_wrap", "proposedName")).toEqual(["propose.listName"]);
+    expect(sourcesOf("list_gate", "listName")).toEqual(["list_texts.listName"]);
+    expect(sourcesOf("list_answer_wrap", "listName")).toEqual(["list_texts.listName"]);
   });
 });
 
-describe("the review's input schema says what the person can edit", () => {
-  const schemaOf = (id) => refs[id].metadata.cinatra.inputMessageSchema.properties;
+describe("the review's input schema asks only for a decision and a note", () => {
+  const schemaOf = (id) => refs[id].metadata.cinatra.inputMessageSchema;
 
-  it("does not declare an editable value of the scrape-plan review read-only", () => {
-    const props = schemaOf("schema_gate");
-    for (const field of ["outputSchema", "seedUrls", "instructions"]) {
-      expect(props[field], `${field} is declared`).toBeTruthy();
-      expect(props[field].readOnly, `${field} is editable`).toBeUndefined();
+  it("shows every value of the proposal and the collection as a read-only fact", () => {
+    for (const [gate, facts] of [
+      ["schema_gate", ["plan", "seedUrlsText", "outputSchemaText", "problem"]],
+      ["list_gate", ["listName", "membersText", "failuresText", "dispatchedRunsText", "problem"]],
+    ]) {
+      const props = schemaOf(gate).properties;
+      for (const field of facts) expect(props[field]?.readOnly, `${gate}.${field} is read-only`).toBe(true);
     }
   });
 
-  it("does not declare the list name of the list review read-only", () => {
-    expect(schemaOf("list_gate").listName.readOnly).toBeUndefined();
-  });
-
-  it("keeps a value that the screen does not edit read-only", () => {
-    expect(schemaOf("schema_gate").plan.readOnly).toBe(true);
-    for (const field of ["candidateMembers", "dispatchedRuns", "failures"]) {
-      expect(schemaOf("list_gate")[field].readOnly, field).toBe(true);
+  it("asks for nothing else than the required decision and an optional note", () => {
+    for (const gate of ["schema_gate", "list_gate"]) {
+      const props = schemaOf(gate).properties;
+      const asked = Object.keys(props).filter((name) => props[name].readOnly !== true);
+      expect(asked, gate).toEqual(["decision", "note"]);
+      expect(props.decision["x-required"]).toBe(true);
+      expect(props.note["x-required"]).toBeUndefined();
     }
   });
 });

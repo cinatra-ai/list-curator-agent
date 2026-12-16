@@ -15,10 +15,9 @@
 // so an extension importing one takes on NO extraction-blocking coupling:
 // nothing is extracted with it, there is no package to carve out.
 //
-// Without the mirrored class the two renderers' `@cinatra-ai/design-primitives`
-// import — the line the migration is — fails this repo's own `kind-gates` job,
-// which runs `node extension-kind-gate.mjs --package-root .` and is a required
-// context.
+// The package itself no longer imports the module (its two review steps are
+// forms the host draws, cinatra-ai/cinatra#5851); the vendored gate keeps the
+// mirrored class, and this file keeps the mirror equal to the canonical one.
 import { describe, expect, it } from "vitest";
 
 import {
