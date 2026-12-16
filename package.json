@@ -1,8 +1,8 @@
 {
   "name": "@cinatra-ai/list-curator-agent",
-  "version": "0.3.8",
+  "version": "0.3.9",
   "license": "Apache-2.0",
-  "description": "Orchestrator agent that curates a CRM list of accounts OR contacts from a natural-language intent. Invokes @cinatra-ai/web-scrape-agent → @cinatra-ai/company-discovery-agent → @cinatra-ai/contact-discovery-agent via agent_run, pauses at 2 HITL gates (scrape-schema-review + final-list-review), and materializes the resulting CRM list via crm_list_create + per-member crm_list_member_add after operator approval. The mixed member type is not supported — CRM lists are per-object-type.",
+  "description": "Orchestrator agent that curates a CRM list of accounts OR contacts from a natural-language intent. Invokes @cinatra-ai/web-scrape-agent → @cinatra-ai/company-discovery-agent → @cinatra-ai/contact-discovery-agent via agent_run, pauses at 2 review steps (the plan review and the list review, both forms Cinatra draws), and materializes the resulting CRM list via crm_list_create + per-member crm_list_member_add after operator approval. The mixed member type is not supported — CRM lists are per-object-type.",
   "type": "module",
   "files": [
     "src",
@@ -10,20 +10,10 @@
     "cinatra"
   ],
   "scripts": {
-    "test": "vitest run"
+    "test": "sh -c \"vitest run\""
   },
-  "dependencies": {
-    "lucide-react": "^1.20.0"
-  },
-  "peerDependencies": {
-    "react": "^19.2.7",
-    "react-dom": "^19.2.7",
-    "@cinatra-ai/sdk-ui": "*"
-  },
-  "peerDependenciesMeta": {
-    "@cinatra-ai/sdk-ui": {
-      "optional": true
-    }
+  "devDependencies": {
+    "vitest": "^4.1.10"
   },
   "cinatra": {
     "apiVersion": "cinatra.ai/v1",
@@ -79,26 +69,6 @@
         },
         "requirement": "required",
         "kind": "connector"
-      }
-    ],
-    "fieldRenderers": [
-      {
-        "id": "@cinatra-ai/list-curator-agent:scrape-schema-review",
-        "kind": "scrape-schema-review",
-        "priority": 90,
-        "component": {
-          "entry": "./src/list-curator-scrape-schema-renderer.tsx",
-          "propsApiVersion": 1
-        }
-      },
-      {
-        "id": "@cinatra-ai/list-curator-agent:final-list-review",
-        "kind": "final-list-review",
-        "priority": 90,
-        "component": {
-          "entry": "./src/list-curator-final-list-renderer.tsx",
-          "propsApiVersion": 1
-        }
       }
     ],
     "consumes": [

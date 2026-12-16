@@ -48,13 +48,16 @@ function componentsOfType(type) {
   return Object.entries(components).filter(([, node]) => node.component_type === type);
 }
 
-function gateByRenderer(suffix) {
-  const found = componentsOfType("InputMessageNode").filter(([, node]) =>
-    String(node.metadata?.cinatra?.renderer ?? "").endsWith(suffix),
+/** The review step with this surface id (its id among the paused steps, cinatra#5851). */
+function gateBySurface(surfaceId) {
+  const found = componentsOfType("InputMessageNode").filter(
+    ([, node]) => node.metadata?.cinatra?.a2uiSurfaceId === surfaceId,
   );
-  expect(found.length, `exactly one ${suffix} gate`).toBe(1);
+  expect(found.length, `exactly one ${surfaceId} gate`).toBe(1);
   return found[0];
 }
+const SCHEMA_REVIEW = "list-curator:schema-review:input";
+const LIST_REVIEW = "list-curator:final-list-review:input";
 
 /** Every node id reachable from `from` over control-flow edges, `without` removed. */
 function reachable(from, without) {
@@ -88,7 +91,7 @@ describe("the version the gated flow ships under", () => {
 
 describe("the scrape-schema-review gate", () => {
   it("is an approval gate the run parks on, with one string resume output", () => {
-    const [, gate] = gateByRenderer(":scrape-schema-review");
+    const [, gate] = gateBySurface(SCHEMA_REVIEW);
     expect(gate.component_type).toBe("InputMessageNode");
     expect(gate.metadata.cinatra.requiresApproval).toBe(true);
     expect(gate.outputs).toHaveLength(1);
@@ -96,21 +99,21 @@ describe("the scrape-schema-review gate", () => {
   });
 
   it("carries the proposed payload the reviewer approves", () => {
-    const [gateId, gate] = gateByRenderer(":scrape-schema-review");
+    const [gateId, gate] = gateBySurface(SCHEMA_REVIEW);
     const schema = gate.metadata.cinatra.inputMessageSchema;
     expect(Object.keys(schema.properties)).toEqual(
-      expect.arrayContaining(["outputSchema", "seedUrls", "plan", "decision"]),
+      expect.arrayContaining(["outputSchemaText", "seedUrlsText", "plan", "decision"]),
     );
     expect(schema.required).toContain("decision");
     const fed = oas.data_flow_connections
       .filter((e) => e.destination_node.$component_ref === gateId)
       .map((e) => e.destination_input);
-    expect(fed).toEqual(expect.arrayContaining(["outputSchema", "seedUrls", "plan"]));
+    expect(fed).toEqual(expect.arrayContaining(["outputSchemaText", "seedUrlsText", "plan"]));
   });
 
   it("is the only road to the step that scrapes and to the step that writes", () => {
-    const [gateId] = gateByRenderer(":scrape-schema-review");
-    const [listGateId] = gateByRenderer(":final-list-review");
+    const [gateId] = gateBySurface(SCHEMA_REVIEW);
+    const [listGateId] = gateBySurface(LIST_REVIEW);
     const start = oas.start_node.$component_ref;
     const withoutSchemaGate = reachable(start, gateId);
     expect(withoutSchemaGate.has("collect")).toBe(false);
