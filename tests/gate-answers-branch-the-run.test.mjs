@@ -109,7 +109,8 @@ const GATES = [
     suffix: ":final-list-review:input",
     guarded: "create",
     proposer: "collect",
-    shown: ["listName"],
+    // The members create would write are shown to the parse step too: an approve is refused while they cannot be read.
+    shown: ["listName", "candidateMembers"],
     values: ["listName"],
     // An approval with no list name asks the review again (cinatra#5851).
     askedAgain: "list_texts_wrap",
