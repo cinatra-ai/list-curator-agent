@@ -99,7 +99,8 @@ const GATES = [
     suffix: ":schema-review:input",
     guarded: "collect",
     proposer: "propose",
-    shown: ["seedUrls", "outputSchema"],
+    // The proposal as shown, and whether the review could show it in full (an approve of a cut review is refused).
+    shown: ["seedUrls", "outputSchema", "instructions", "cut"],
     values: ["seedUrls", "outputSchema", "instructions"],
     // An approval of a proposal that cannot be read asks the same review again (cinatra#5851).
     askedAgain: "schema_gate",
@@ -110,7 +111,7 @@ const GATES = [
     guarded: "create",
     proposer: "collect",
     // The members create would write are shown to the parse step too: an approve is refused while they cannot be read.
-    shown: ["listName", "candidateMembers"],
+    shown: ["listName", "candidateMembers", "cut"],
     values: ["listName"],
     // An approval with no list name or with members that cannot be read asks the same review again (cinatra#5851).
     askedAgain: "list_gate",

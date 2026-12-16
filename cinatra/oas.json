@@ -770,15 +770,87 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "propose_listName_to_list_texts_wrap_proposedName",
+      "name": "collect_listName_to_list_texts_wrap_proposedName",
       "source_node": {
-        "$component_ref": "propose"
+        "$component_ref": "collect"
       },
       "source_output": "listName",
       "destination_node": {
         "$component_ref": "list_texts_wrap"
       },
       "destination_input": "proposedName"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "propose_listName_to_collect_proposedName",
+      "source_node": {
+        "$component_ref": "propose"
+      },
+      "source_output": "listName",
+      "destination_node": {
+        "$component_ref": "collect"
+      },
+      "destination_input": "proposedName"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "propose_instructions_to_schema_texts_wrap_instructions",
+      "source_node": {
+        "$component_ref": "propose"
+      },
+      "source_output": "instructions",
+      "destination_node": {
+        "$component_ref": "schema_texts_wrap"
+      },
+      "destination_input": "instructions"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "schema_texts_instructionsText_to_schema_gate_instructionsText",
+      "source_node": {
+        "$component_ref": "schema_texts"
+      },
+      "source_output": "instructionsText",
+      "destination_node": {
+        "$component_ref": "schema_gate"
+      },
+      "destination_input": "instructionsText"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "propose_instructions_to_schema_answer_wrap_instructions",
+      "source_node": {
+        "$component_ref": "propose"
+      },
+      "source_output": "instructions",
+      "destination_node": {
+        "$component_ref": "schema_answer_wrap"
+      },
+      "destination_input": "instructions"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "schema_texts_cut_to_schema_answer_wrap_cut",
+      "source_node": {
+        "$component_ref": "schema_texts"
+      },
+      "source_output": "cut",
+      "destination_node": {
+        "$component_ref": "schema_answer_wrap"
+      },
+      "destination_input": "cut"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "list_texts_cut_to_list_answer_wrap_cut",
+      "source_node": {
+        "$component_ref": "list_texts"
+      },
+      "source_output": "cut",
+      "destination_node": {
+        "$component_ref": "list_answer_wrap"
+      },
+      "destination_input": "cut"
     },
     {
       "component_type": "DataFlowEdge",
@@ -1364,7 +1436,7 @@
       "http_method": "POST",
       "data": {
         "agent_id": "list-curator-agent",
-        "system": "You are a list-curator planner. Follow the SKILL.md planning steps ONLY. Resolve seedUrls from the intent when the caller supplied none, and propose the scrape outputSchema for the member kind asked for. Do NOT dispatch any child agent and do NOT write anything to the CRM. Return a single JSON object with {seedUrls, outputSchema, plan, listName} - nothing else. listName is a short name for the CRM list this curation creates: the listName input when it is given, else a name you derive from the intent. When reviewAnswer is not empty, the person sent your previous proposal back for revision: propose again and follow the note in reviewAnswer.",
+        "system": "You are a list-curator planner. Follow the SKILL.md planning steps ONLY. Resolve seedUrls from the intent when the caller supplied none, and propose the scrape outputSchema for the member kind asked for. Do NOT dispatch any child agent and do NOT write anything to the CRM. Return a single JSON object with {seedUrls, outputSchema, plan, listName, instructions} - nothing else. listName is a short name for the CRM list this curation creates: the listName input when it is given, else a name you derive from the intent. instructions are the instructions the scrape follows, as the intent and the note in reviewAnswer give them (for example to wait for pages that render in the browser), or an empty text when they give none; the person reviews them with the plan. When reviewAnswer is not empty, the person sent your previous proposal back for revision: propose again and follow the note in reviewAnswer.",
         "user": "Plan the curation for this intent.\nInputs:\n- intent: {{ intent }}\n- seedUrls: {{ seedUrls }}\n- targetMemberType: {{ targetMemberType }}  (must be 'contact' or 'account')\n- listName: {{ listName }}\n- reviewAnswer: {{ reviewAnswer }}",
         "agent_run_id": "{{ agent_run_id }}",
         "cinatra_llm": {
@@ -1433,7 +1505,13 @@
           "title": "listName",
           "type": "string",
           "default": "",
-          "description": "The name proposed for the CRM list: the listName input when it is given, else one derived from the intent. The list review shows the run's own listName input when it is given, else this one."
+          "description": "The name proposed for the CRM list: the listName input when it is given, else one derived from the intent. collect proposes the name the list review shows from this one."
+        },
+        {
+          "title": "instructions",
+          "type": "string",
+          "default": "",
+          "description": "The instructions the scrape follows, from the intent and the review note. The plan review shows them, and an approve hands exactly them to collect."
         }
       ],
       "metadata": {
@@ -1456,7 +1534,7 @@
           "a2uiSurfaceId": "list-curator:schema-review:input",
           "autoSkipWhenInputsPresent": false,
           "surfaceGateInputs": true,
-          "description": "Review the seeds and the scrape schema this curation will use, then approve, send them back for revision, or reject the run. The step is a form the host draws (cinatra-ai/cinatra#5851): the proposal is shown as read-only facts (the plan, the seed pages one per line, the scrape schema as JSON text) beside a required decision and an optional note. An approve takes the proposal exactly as shown; a revise hands the note back to propose, which proposes again; a reject ends the run. A proposal whose seed pages or scrape schema cannot be read is shown with the sentence why, and an approve of it is refused and the review asked again.",
+          "description": "Review the seeds and the scrape schema this curation will use, then approve, send them back for revision, or reject the run. The step is a form the host draws (cinatra-ai/cinatra#5851): the proposal is shown as read-only facts (the plan, the seed pages one per line, the scrape schema as JSON text, the instructions for the scrape) beside a required decision and an optional note. An approve takes the proposal exactly as shown; a revise hands the note back to propose, which proposes again; a reject ends the run. A proposal whose seed pages or scrape schema cannot be read, or whose seed pages, scrape schema or instructions are too long to show in full, is shown with the sentence why, and an approve of it is refused and the review asked again.",
           "inputMessageSchema": {
             "type": "object",
             "properties": {
@@ -1473,6 +1551,11 @@
               "outputSchemaText": {
                 "type": "string",
                 "title": "Scrape schema (JSON Schema)",
+                "readOnly": true
+              },
+              "instructionsText": {
+                "type": "string",
+                "title": "Instructions for the scrape",
                 "readOnly": true
               },
               "problem": {
@@ -1524,6 +1607,11 @@
           "default": ""
         },
         {
+          "title": "instructionsText",
+          "type": "string",
+          "default": ""
+        },
+        {
           "title": "plan",
           "type": "string"
         },
@@ -1567,6 +1655,16 @@
         {
           "title": "outputSchema",
           "type": "object"
+        },
+        {
+          "title": "instructions",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "cut",
+          "type": "string",
+          "default": ""
         }
       ],
       "outputs": [
@@ -1580,7 +1678,7 @@
       ],
       "input_mapping": {},
       "output_mapping": {},
-      "template": "{\"answer\": {{ answer | tojson | replace('`', '\\\\u0060') }}, \"shown\": {\"seedUrls\": {{ seedUrls | tojson | replace('`', '\\\\u0060') }}, \"outputSchema\": {{ outputSchema | tojson | replace('`', '\\\\u0060') }} } }",
+      "template": "{\"answer\": {{ answer | tojson | replace('`', '\\\\u0060') }}, \"shown\": {\"seedUrls\": {{ seedUrls | tojson | replace('`', '\\\\u0060') }}, \"outputSchema\": {{ outputSchema | tojson | replace('`', '\\\\u0060') }}, \"instructions\": {{ instructions | tojson | replace('`', '\\\\u0060') }}, \"cut\": {{ cut | tojson | replace('`', '\\\\u0060') }} } }",
       "component_plugin_name": "NodesPlugin",
       "component_plugin_version": "26.1.0"
     },
@@ -1591,7 +1689,7 @@
       "metadata": {
         "cinatra": {
           "purpose": "parse-the-answer-of-schema_gate",
-          "description": "Parses the answer given at schema_gate, handed over by schema_answer_wrap, and returns its verdict. The answer is read only when it is strict JSON: every token is written as JSON writes it, no object holds a key twice, and nothing but whitespace follows the value; a string that holds a lone high surrogate is refused, and a lone low surrogate is read as U+FFFD; JSON that differs only in spacing, in the escapes it uses or in how it writes a number is read the same. The verdict is the top-level \"decision\" (approve, revise or reject, else unknown); inside the attachment envelope it is read from the `text` only, which is read in the same way, never from the attachments; nested data gives no verdict. The strict JSON rule covers the whole answer, the attachments and nested data included, so a key twice or a token that JSON does not write anywhere in it makes the answer unknown. A decision field counts only when the answer's `approved` field and `text` field, where present beside it, read the same verdict; two signals that disagree make the answer unknown. Without a decision field, only {\"approved\": false} (reject), {\"approved\": true} and the host's snapshot of this review (approve) are known; the host's bare markers \"[Approved by operator]\" and \"[Rejected by operator]\" are compared exactly. Anything else is unknown. It also returns the values that collect uses, from the same answer, read in the same way: seedUrls when the answer holds a list of addresses that is not empty and has no blank entry, else from its seed page text (one address per line, without the whitespace around it, blank lines left out; a text with no address is no seed pages, never the pages shown); outputSchema when it holds an object, else from its scrape schema text read strictly (a text that is not one JSON object is no schema, never the schema shown); instructions when it holds a text that is not blank. A value the answer does not give is the value the review showed. An approve whose seed pages are not at least one address or whose scrape schema is not one object, after these readings, is invalid, and the review is asked again. A text counts as blank when it holds only whitespace, every Unicode whitespace counted. The answer's nested data and attachments give no value. The default schema of the host's snapshot, {\"type\":\"object\",\"properties\":{}}, is not an edit either: the host writes it when its buffer holds no schema. This holds only for an answer with exactly the keys of that snapshot; in any other answer the same schema is an edit."
+          "description": "Parses the answer given at schema_gate, handed over by schema_answer_wrap, and returns its verdict. The answer is read only when it is strict JSON: every token is written as JSON writes it, no object holds a key twice, and nothing but whitespace follows the value; a string that holds a lone high surrogate is refused, and a lone low surrogate is read as U+FFFD; JSON that differs only in spacing, in the escapes it uses or in how it writes a number is read the same. The verdict is the top-level \"decision\" (approve, revise or reject, else unknown); inside the attachment envelope it is read from the `text` only, which is read in the same way, never from the attachments; nested data gives no verdict. The strict JSON rule covers the whole answer, the attachments and nested data included, so a key twice or a token that JSON does not write anywhere in it makes the answer unknown. A decision field counts only when the answer's `approved` field and `text` field, where present beside it, read the same verdict; two signals that disagree make the answer unknown. Without a decision field, only {\"approved\": false} (reject), {\"approved\": true} and the host's snapshot of this review (approve) are known; the host's bare markers \"[Approved by operator]\" and \"[Rejected by operator]\" are compared exactly. Anything else is unknown. It also returns the values that collect uses, from the same answer, read in the same way: seedUrls when the answer holds a list of addresses that is not empty and has no blank entry, else from its seed page text (one address per line, without the whitespace around it, blank lines left out; a text with no address is no seed pages, never the pages shown); outputSchema when it holds an object, else from its scrape schema text read strictly (a text that is not one JSON object is no schema, never the schema shown); instructions when it holds a text that is not blank. A value the answer does not give is the value the review showed. An approve whose seed pages are not at least one address or whose scrape schema is not one object, after these readings, is invalid, and the review is asked again; so is an approve of a review that could not show the proposal in full (`shown.cut`). A text counts as blank when it holds only whitespace, every Unicode whitespace counted. The answer's nested data and attachments give no value. The default schema of the host's snapshot, {\"type\":\"object\",\"properties\":{}}, is not an edit either: the host writes it when its buffer holds no schema. This holds only for an answer with exactly the keys of that snapshot; in any other answer the same schema is an edit."
         }
       },
       "inputs": [
@@ -1633,10 +1731,10 @@
       "input_mapping": {},
       "output_mapping": {},
       "output_values": {
-        "verdict": "def known: if . == \"approve\" or . == \"revise\" or . == \"reject\" then . else \"unknown\" end; def strict: . as $raw | [scan(\"\\\"(?:[^\\\"\\\\\\\\\\\\x00-\\\\x1f]|\\\\\\\\[\\\"\\\\\\\\/bfnrt]|\\\\\\\\u[0-9a-fA-F]{4})*\\\"|-?(?:0|[1-9][0-9]*)(?:\\\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?(?![0-9.eE+-])|true|false|null|[{}\\\\[\\\\]:,]|[ \\\\t\\\\n\\\\r]+\")] as $tok | if ($tok | add // \"\") != $raw then [] elif (reduce ($tok[] | select(test(\"^[ \\\\t\\\\n\\\\r]\") | not)) as $t ({s: [], k: null, ok: true}; if .ok | not then . elif $t == \"{\" then .s += [[]] | .k = null elif $t == \"[\" then .s += [null] | .k = null elif $t == \"}\" or $t == \"]\" then .s |= .[:-1] | .k = null elif $t == \":\" then (if .k == null or (.s | length) == 0 or (.s[-1] | type) != \"array\" then .ok = false else (.k | fromjson) as $key | (.s | length - 1) as $n | if any(.s[$n][]; . == $key) then .ok = false else .s[$n] += [$key] | .k = null end end) elif ($t | startswith(\"\\\"\")) then .k = $t else .k = null end) | .ok) | not then [] else [try fromjson] end; def textverdict(f): if type != \"string\" then \"unknown\" elif . == \"[Approved by operator]\" then \"approve\" elif . == \"[Rejected by operator]\" then \"reject\" else (strict as $p | if ($p | length) == 1 then ($p[0] | f) else \"unknown\" end) end; def verdict: if type != \"object\" then \"unknown\" elif has(\"decision\") then ((.decision | known) as $d | if has(\"approved\") and (if .approved == true then \"approve\" elif .approved == false then \"reject\" else \"unknown\" end) != $d then \"unknown\" elif has(\"text\") and (.text | textverdict(verdict)) != $d then \"unknown\" else $d end) elif . == {\"approved\": false} then \"reject\" elif . == {\"approved\": true} then \"approve\" elif keys_unsorted == [\"type\", \"instructions\", \"outputSchema\", \"seedUrls\", \"snapshotAt\"] and .type == \"scrape-schema\" then \"approve\" else \"unknown\" end; def parsed: if type == \"string\" then (strict | if length == 1 then .[0] else null end) else null end; def given: (.answer | parsed) | if type == \"object\" and keys_unsorted == [\"text\", \"attachments\"] then (.text | parsed) else . end; def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); def seedlist: type == \"array\" and length > 0 and all(.[]; nonblank); def seedsvalue: given as $g | if ($g | type) == \"object\" and ($g | has(\"seedUrls\")) and ($g.seedUrls | seedlist) then $g.seedUrls else .shown.seedUrls end; def schemavalue: given as $g | if ($g | type) == \"object\" and ($g | has(\"outputSchema\")) and ($g.outputSchema | type == \"object\" and (($g | keys_unsorted) != [\"type\", \"instructions\", \"outputSchema\", \"seedUrls\", \"snapshotAt\"] or $g.type != \"scrape-schema\" or . != {\"type\": \"object\", \"properties\": {}})) then $g.outputSchema else .shown.outputSchema end; (if type == \"object\" and keys_unsorted == [\"answer\", \"shown\"] then (.answer | textverdict(if type == \"object\" and keys_unsorted == [\"text\", \"attachments\"] then (.text | textverdict(verdict)) else verdict end)) else \"unknown\" end) as $v | if $v == \"approve\" and (((seedsvalue | seedlist) and (schemavalue | type) == \"object\") | not) then \"invalid\" else $v end",
+        "verdict": "def known: if . == \"approve\" or . == \"revise\" or . == \"reject\" then . else \"unknown\" end; def strict: . as $raw | [scan(\"\\\"(?:[^\\\"\\\\\\\\\\\\x00-\\\\x1f]|\\\\\\\\[\\\"\\\\\\\\/bfnrt]|\\\\\\\\u[0-9a-fA-F]{4})*\\\"|-?(?:0|[1-9][0-9]*)(?:\\\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?(?![0-9.eE+-])|true|false|null|[{}\\\\[\\\\]:,]|[ \\\\t\\\\n\\\\r]+\")] as $tok | if ($tok | add // \"\") != $raw then [] elif (reduce ($tok[] | select(test(\"^[ \\\\t\\\\n\\\\r]\") | not)) as $t ({s: [], k: null, ok: true}; if .ok | not then . elif $t == \"{\" then .s += [[]] | .k = null elif $t == \"[\" then .s += [null] | .k = null elif $t == \"}\" or $t == \"]\" then .s |= .[:-1] | .k = null elif $t == \":\" then (if .k == null or (.s | length) == 0 or (.s[-1] | type) != \"array\" then .ok = false else (.k | fromjson) as $key | (.s | length - 1) as $n | if any(.s[$n][]; . == $key) then .ok = false else .s[$n] += [$key] | .k = null end end) elif ($t | startswith(\"\\\"\")) then .k = $t else .k = null end) | .ok) | not then [] else [try fromjson] end; def textverdict(f): if type != \"string\" then \"unknown\" elif . == \"[Approved by operator]\" then \"approve\" elif . == \"[Rejected by operator]\" then \"reject\" else (strict as $p | if ($p | length) == 1 then ($p[0] | f) else \"unknown\" end) end; def verdict: if type != \"object\" then \"unknown\" elif has(\"decision\") then ((.decision | known) as $d | if has(\"approved\") and (if .approved == true then \"approve\" elif .approved == false then \"reject\" else \"unknown\" end) != $d then \"unknown\" elif has(\"text\") and (.text | textverdict(verdict)) != $d then \"unknown\" else $d end) elif . == {\"approved\": false} then \"reject\" elif . == {\"approved\": true} then \"approve\" elif keys_unsorted == [\"type\", \"instructions\", \"outputSchema\", \"seedUrls\", \"snapshotAt\"] and .type == \"scrape-schema\" then \"approve\" else \"unknown\" end; def parsed: if type == \"string\" then (strict | if length == 1 then .[0] else null end) else null end; def given: (.answer | parsed) | if type == \"object\" and keys_unsorted == [\"text\", \"attachments\"] then (.text | parsed) else . end; def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); def seedlist: type == \"array\" and length > 0 and all(.[]; nonblank); def seedsvalue: given as $g | if ($g | type) == \"object\" and ($g | has(\"seedUrls\")) and ($g.seedUrls | seedlist) then $g.seedUrls else .shown.seedUrls end; def schemavalue: given as $g | if ($g | type) == \"object\" and ($g | has(\"outputSchema\")) and ($g.outputSchema | type == \"object\" and (($g | keys_unsorted) != [\"type\", \"instructions\", \"outputSchema\", \"seedUrls\", \"snapshotAt\"] or $g.type != \"scrape-schema\" or . != {\"type\": \"object\", \"properties\": {}})) then $g.outputSchema else .shown.outputSchema end; (if type == \"object\" and keys_unsorted == [\"answer\", \"shown\"] then (.answer | textverdict(if type == \"object\" and keys_unsorted == [\"text\", \"attachments\"] then (.text | textverdict(verdict)) else verdict end)) else \"unknown\" end) as $v | if $v == \"approve\" and (.shown.cut == \"yes\" or (((seedsvalue | seedlist) and (schemavalue | type) == \"object\") | not)) then \"invalid\" else $v end",
         "seedUrls": "def strict: . as $raw | [scan(\"\\\"(?:[^\\\"\\\\\\\\\\\\x00-\\\\x1f]|\\\\\\\\[\\\"\\\\\\\\/bfnrt]|\\\\\\\\u[0-9a-fA-F]{4})*\\\"|-?(?:0|[1-9][0-9]*)(?:\\\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?(?![0-9.eE+-])|true|false|null|[{}\\\\[\\\\]:,]|[ \\\\t\\\\n\\\\r]+\")] as $tok | if ($tok | add // \"\") != $raw then [] elif (reduce ($tok[] | select(test(\"^[ \\\\t\\\\n\\\\r]\") | not)) as $t ({s: [], k: null, ok: true}; if .ok | not then . elif $t == \"{\" then .s += [[]] | .k = null elif $t == \"[\" then .s += [null] | .k = null elif $t == \"}\" or $t == \"]\" then .s |= .[:-1] | .k = null elif $t == \":\" then (if .k == null or (.s | length) == 0 or (.s[-1] | type) != \"array\" then .ok = false else (.k | fromjson) as $key | (.s | length - 1) as $n | if any(.s[$n][]; . == $key) then .ok = false else .s[$n] += [$key] | .k = null end end) elif ($t | startswith(\"\\\"\")) then .k = $t else .k = null end) | .ok) | not then [] else [try fromjson] end; def parsed: if type == \"string\" then (strict | if length == 1 then .[0] else null end) else null end; def given: (.answer | parsed) | if type == \"object\" and keys_unsorted == [\"text\", \"attachments\"] then (.text | parsed) else . end; def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); def seedlist: type == \"array\" and length > 0 and all(.[]; nonblank); def seedsvalue: given as $g | if ($g | type) == \"object\" and ($g | has(\"seedUrls\")) and ($g.seedUrls | seedlist) then $g.seedUrls else .shown.seedUrls end; def schemavalue: given as $g | if ($g | type) == \"object\" and ($g | has(\"outputSchema\")) and ($g.outputSchema | type == \"object\" and (($g | keys_unsorted) != [\"type\", \"instructions\", \"outputSchema\", \"seedUrls\", \"snapshotAt\"] or $g.type != \"scrape-schema\" or . != {\"type\": \"object\", \"properties\": {}})) then $g.outputSchema else .shown.outputSchema end; seedsvalue | if type == \"array\" then . else null end",
         "outputSchema": "def strict: . as $raw | [scan(\"\\\"(?:[^\\\"\\\\\\\\\\\\x00-\\\\x1f]|\\\\\\\\[\\\"\\\\\\\\/bfnrt]|\\\\\\\\u[0-9a-fA-F]{4})*\\\"|-?(?:0|[1-9][0-9]*)(?:\\\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?(?![0-9.eE+-])|true|false|null|[{}\\\\[\\\\]:,]|[ \\\\t\\\\n\\\\r]+\")] as $tok | if ($tok | add // \"\") != $raw then [] elif (reduce ($tok[] | select(test(\"^[ \\\\t\\\\n\\\\r]\") | not)) as $t ({s: [], k: null, ok: true}; if .ok | not then . elif $t == \"{\" then .s += [[]] | .k = null elif $t == \"[\" then .s += [null] | .k = null elif $t == \"}\" or $t == \"]\" then .s |= .[:-1] | .k = null elif $t == \":\" then (if .k == null or (.s | length) == 0 or (.s[-1] | type) != \"array\" then .ok = false else (.k | fromjson) as $key | (.s | length - 1) as $n | if any(.s[$n][]; . == $key) then .ok = false else .s[$n] += [$key] | .k = null end end) elif ($t | startswith(\"\\\"\")) then .k = $t else .k = null end) | .ok) | not then [] else [try fromjson] end; def parsed: if type == \"string\" then (strict | if length == 1 then .[0] else null end) else null end; def given: (.answer | parsed) | if type == \"object\" and keys_unsorted == [\"text\", \"attachments\"] then (.text | parsed) else . end; def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); def seedlist: type == \"array\" and length > 0 and all(.[]; nonblank); def seedsvalue: given as $g | if ($g | type) == \"object\" and ($g | has(\"seedUrls\")) and ($g.seedUrls | seedlist) then $g.seedUrls else .shown.seedUrls end; def schemavalue: given as $g | if ($g | type) == \"object\" and ($g | has(\"outputSchema\")) and ($g.outputSchema | type == \"object\" and (($g | keys_unsorted) != [\"type\", \"instructions\", \"outputSchema\", \"seedUrls\", \"snapshotAt\"] or $g.type != \"scrape-schema\" or . != {\"type\": \"object\", \"properties\": {}})) then $g.outputSchema else .shown.outputSchema end; schemavalue | if type == \"object\" then . else null end",
-        "instructions": "def strict: . as $raw | [scan(\"\\\"(?:[^\\\"\\\\\\\\\\\\x00-\\\\x1f]|\\\\\\\\[\\\"\\\\\\\\/bfnrt]|\\\\\\\\u[0-9a-fA-F]{4})*\\\"|-?(?:0|[1-9][0-9]*)(?:\\\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?(?![0-9.eE+-])|true|false|null|[{}\\\\[\\\\]:,]|[ \\\\t\\\\n\\\\r]+\")] as $tok | if ($tok | add // \"\") != $raw then [] elif (reduce ($tok[] | select(test(\"^[ \\\\t\\\\n\\\\r]\") | not)) as $t ({s: [], k: null, ok: true}; if .ok | not then . elif $t == \"{\" then .s += [[]] | .k = null elif $t == \"[\" then .s += [null] | .k = null elif $t == \"}\" or $t == \"]\" then .s |= .[:-1] | .k = null elif $t == \":\" then (if .k == null or (.s | length) == 0 or (.s[-1] | type) != \"array\" then .ok = false else (.k | fromjson) as $key | (.s | length - 1) as $n | if any(.s[$n][]; . == $key) then .ok = false else .s[$n] += [$key] | .k = null end end) elif ($t | startswith(\"\\\"\")) then .k = $t else .k = null end) | .ok) | not then [] else [try fromjson] end; def parsed: if type == \"string\" then (strict | if length == 1 then .[0] else null end) else null end; def given: (.answer | parsed) | if type == \"object\" and keys_unsorted == [\"text\", \"attachments\"] then (.text | parsed) else . end; def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); given as $g | if ($g | type) == \"object\" and ($g.instructions | nonblank) then $g.instructions else \"\" end"
+        "instructions": "def strict: . as $raw | [scan(\"\\\"(?:[^\\\"\\\\\\\\\\\\x00-\\\\x1f]|\\\\\\\\[\\\"\\\\\\\\/bfnrt]|\\\\\\\\u[0-9a-fA-F]{4})*\\\"|-?(?:0|[1-9][0-9]*)(?:\\\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?(?![0-9.eE+-])|true|false|null|[{}\\\\[\\\\]:,]|[ \\\\t\\\\n\\\\r]+\")] as $tok | if ($tok | add // \"\") != $raw then [] elif (reduce ($tok[] | select(test(\"^[ \\\\t\\\\n\\\\r]\") | not)) as $t ({s: [], k: null, ok: true}; if .ok | not then . elif $t == \"{\" then .s += [[]] | .k = null elif $t == \"[\" then .s += [null] | .k = null elif $t == \"}\" or $t == \"]\" then .s |= .[:-1] | .k = null elif $t == \":\" then (if .k == null or (.s | length) == 0 or (.s[-1] | type) != \"array\" then .ok = false else (.k | fromjson) as $key | (.s | length - 1) as $n | if any(.s[$n][]; . == $key) then .ok = false else .s[$n] += [$key] | .k = null end end) elif ($t | startswith(\"\\\"\")) then .k = $t else .k = null end) | .ok) | not then [] else [try fromjson] end; def parsed: if type == \"string\" then (strict | if length == 1 then .[0] else null end) else null end; def given: (.answer | parsed) | if type == \"object\" and keys_unsorted == [\"text\", \"attachments\"] then (.text | parsed) else . end; def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); given as $g | if ($g | type) == \"object\" and ($g.instructions | nonblank) then $g.instructions else (.shown.instructions | if type == \"string\" then . else \"\" end) end"
       },
       "llm_config": null,
       "retry": false,
@@ -1713,12 +1811,17 @@
       "metadata": {
         "cinatra": {
           "purpose": "wrap-the-proposal-for-schema_texts",
-          "description": "Hands the proposed plan, seed pages and scrape schema to schema_texts as ONE JSON object, every backtick written as \\u0060, so the next step's extractor reads it whole. It reads nothing and calls nothing."
+          "description": "Hands the proposed plan, seed pages, scrape schema and instructions to schema_texts as ONE JSON object, every backtick written as \\u0060, so the next step's extractor reads it whole. It reads nothing and calls nothing."
         }
       },
       "inputs": [
         {
           "title": "plan",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "instructions",
           "type": "string",
           "default": ""
         },
@@ -1749,7 +1852,7 @@
       ],
       "input_mapping": {},
       "output_mapping": {},
-      "template": "{\"seedUrls\": {{ seedUrls | tojson | replace('`', '\\\\u0060') }}, \"outputSchema\": {{ outputSchema | tojson | replace('`', '\\\\u0060') }}, \"plan\": {{ plan | tojson | replace('`', '\\\\u0060') }}}",
+      "template": "{\"seedUrls\": {{ seedUrls | tojson | replace('`', '\\\\u0060') }}, \"outputSchema\": {{ outputSchema | tojson | replace('`', '\\\\u0060') }}, \"plan\": {{ plan | tojson | replace('`', '\\\\u0060') }}, \"instructions\": {{ instructions | tojson | replace('`', '\\\\u0060') }}}",
       "component_plugin_name": "NodesPlugin",
       "component_plugin_version": "26.1.0"
     },
@@ -1761,7 +1864,7 @@
         "cinatra": {
           "riskClass": "read_only",
           "requiresApproval": false,
-          "description": "The read-only facts the schema review shows: the proposal's plan (its line breaks, every Unicode one, written as line breaks; cut to 2000 characters; or a sentence that it could not be read), its seed pages one per line when they are a list with at least one address that is not blank (each address on one line: every Unicode line break and control character in it becomes a space), and its scrape schema as JSON text on one line when it is one object; a value that cannot be read shows nothing, and problem says why the plan cannot be approved, by the same checks as schema_decision_parse. It reads nothing and calls nothing."
+          "description": "The read-only facts the schema review shows: the proposal's plan (its line breaks, every Unicode one, written as line breaks; cut to 2000 characters; or a sentence that it could not be read), its seed pages one per line when they are a list with at least one address that is not blank (each address on one line: every Unicode line break and control character in it becomes a space), its scrape schema as JSON text on one line when it is one object, and its instructions for the scrape (written as the plan is); a value that cannot be read shows nothing, and problem says why the plan cannot be approved, by the same checks as schema_decision_parse. A field shows at most 2000 characters: when the seed pages, the scrape schema or the instructions do not fit, the review shows them cut, cut is \"yes\", problem says so, and schema_decision_parse refuses an approve, so an approve never takes a value the person could not see in full. It reads nothing and calls nothing."
         }
       },
       "inputs": [
@@ -1778,6 +1881,16 @@
         },
         {
           "title": "outputSchemaText",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "instructionsText",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "cut",
           "type": "string",
           "default": ""
         },
@@ -1801,7 +1914,9 @@
         "plan": "(.plan | if type == \"string\" then gsub(\"\\r\\n\"; \"\\n\") else \"The plan could not be read.\" end) | explode | map(if . == 13 or . == 11 or . == 12 or . == 133 or . == 8232 or . == 8233 then 10 elif (. < 32 and . != 10) or (. >= 127 and . <= 159) then 32 else . end) | implode | if length > 2000 then .[0:1999] + \"…\" else . end",
         "seedUrlsText": "def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); def seedlist: type == \"array\" and length > 0 and all(.[]; nonblank); def oneline: explode | map(if . < 32 or (. >= 127 and . <= 159) or . == 8232 or . == 8233 then 32 else . end) | implode; def capped: . as $lines | (reduce range(0; $lines | length) as $i ({out: [], n: 0, more: 0}; if .more == 0 and (.n + ($lines[$i] | length) + 1) <= 1900 then .out += [$lines[$i]] | .n += (($lines[$i] | length) + 1) else .more += 1 end)) | (.out | join(\"\\n\")) + (if .more > 0 then \"\\n… and \\(.more) more\" else \"\" end); .seedUrls | if seedlist then (map(oneline) | capped) else \"\" end",
         "outputSchemaText": "def oneline: explode | map(if . < 32 or (. >= 127 and . <= 159) or . == 8232 or . == 8233 then 32 else . end) | implode; .outputSchema | if type == \"object\" then (tojson | oneline | if length > 2000 then .[0:1999] + \"…\" else . end) else \"\" end",
-        "problem": "def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); def seedlist: type == \"array\" and length > 0 and all(.[]; nonblank); [if (.seedUrls | seedlist) then empty else \"The proposed seed pages could not be read, so the plan cannot be approved. Send it back for revision with a note, or reject the run.\" end, if (.outputSchema | type) == \"object\" then empty else \"The proposed scrape schema could not be read, so the plan cannot be approved. Send it back for revision with a note, or reject the run.\" end] | join(\" \")"
+        "problem": "def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); def seedlist: type == \"array\" and length > 0 and all(.[]; nonblank); def oneline: explode | map(if . < 32 or (. >= 127 and . <= 159) or . == 8232 or . == 8233 then 32 else . end) | implode; def astext: (if type == \"string\" then gsub(\"\\r\\n\"; \"\\n\") else \"\" end) | explode | map(if . == 13 or . == 11 or . == 12 or . == 133 or . == 8232 or . == 8233 then 10 elif (. < 32 and . != 10) or (. >= 127 and . <= 159) then 32 else . end) | implode; def fits: (map(length + 1) | add // 0) <= 1900; def cut: (.seedUrls | seedlist and (map(oneline) | fits | not)) or (.outputSchema | type == \"object\" and (tojson | oneline | length) > 2000) or (.instructions | astext | length > 2000); [if (.seedUrls | seedlist) then empty else \"The proposed seed pages could not be read, so the plan cannot be approved. Send it back for revision with a note, or reject the run.\" end, if (.outputSchema | type) == \"object\" then empty else \"The proposed scrape schema could not be read, so the plan cannot be approved. Send it back for revision with a note, or reject the run.\" end, if cut then \"The proposal is too long to show here in full, so the plan cannot be approved. Send it back for revision with a note asking for fewer seed pages, a shorter scrape schema or shorter instructions, or reject the run.\" else empty end] | join(\" \")",
+        "instructionsText": "def astext: (if type == \"string\" then gsub(\"\\r\\n\"; \"\\n\") else \"\" end) | explode | map(if . == 13 or . == 11 or . == 12 or . == 133 or . == 8232 or . == 8233 then 10 elif (. < 32 and . != 10) or (. >= 127 and . <= 159) then 32 else . end) | implode; .instructions | astext | if length > 2000 then .[0:1999] + \"…\" else . end",
+        "cut": "def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); def seedlist: type == \"array\" and length > 0 and all(.[]; nonblank); def oneline: explode | map(if . < 32 or (. >= 127 and . <= 159) or . == 8232 or . == 8233 then 32 else . end) | implode; def astext: (if type == \"string\" then gsub(\"\\r\\n\"; \"\\n\") else \"\" end) | explode | map(if . == 13 or . == 11 or . == 12 or . == 133 or . == 8232 or . == 8233 then 10 elif (. < 32 and . != 10) or (. >= 127 and . <= 159) then 32 else . end) | implode; def fits: (map(length + 1) | add // 0) <= 1900; def cut: (.seedUrls | seedlist and (map(oneline) | fits | not)) or (.outputSchema | type == \"object\" and (tojson | oneline | length) > 2000) or (.instructions | astext | length > 2000); if cut then \"yes\" else \"\" end"
       },
       "llm_config": null,
       "retry": false,
@@ -1883,7 +1998,7 @@
         "cinatra": {
           "riskClass": "read_only",
           "requiresApproval": false,
-          "description": "The read-only facts the list review shows above its fields, each a text of one line per entry, ending with how many more there are once it would pass 1900 characters: the members by their name (a string field such as name, fullName or companyName; else Member N), what could not be collected (row, stage and error), and the runs collect dispatched (agent, status and run id; a run with none of them is Run N, never left out). Each entry is one line: every Unicode line break and control character inside it becomes a space. A value that is not a list of records says it could not be read. listName is the run's own listName input when it is not blank, else the name propose proposed; it is the name create writes. problem says why the list cannot be created, by the same checks as list_decision_parse: members that cannot be read, or no list name. A text counts as blank when it holds only whitespace, every Unicode whitespace counted. It reads nothing and calls nothing."
+          "description": "The read-only facts the list review shows above its fields, each a text of one line per entry, ending with how many more there are once it would pass 1900 characters: the members by their name (a string field such as name, fullName or companyName; else Member N), what could not be collected (row, stage and error), and the runs collect dispatched (agent, status and run id; a run with none of them is Run N, never left out). Each entry is one line: every Unicode line break and control character inside it becomes a space. A value that is not a list of records says it could not be read. listName is the run's own listName input when it is not blank, else the name collect proposed; it is the name create writes. problem says why the list cannot be created, by the same checks as list_decision_parse: members that cannot be read, no list name, or members that do not all fit on the review (cut is then \"yes\"), so an approve never adds a member the person did not see. A text counts as blank when it holds only whitespace, every Unicode whitespace counted. It reads nothing and calls nothing."
         }
       },
       "inputs": [
@@ -1914,6 +2029,11 @@
           "default": ""
         },
         {
+          "title": "cut",
+          "type": "string",
+          "default": ""
+        },
+        {
           "title": "problem",
           "type": "string",
           "default": ""
@@ -1926,7 +2046,8 @@
       "output_mapping": {},
       "output_values": {
         "listName": "def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); def oneline: explode | map(if . < 32 or (. >= 127 and . <= 159) or . == 8232 or . == 8233 then 32 else . end) | implode; (if (.listName | nonblank) then .listName elif (.proposedName | nonblank) then .proposedName else \"\" end) | oneline",
-        "problem": "def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); def memberlist: type == \"array\" and all(.[]; type == \"object\"); [if (.candidateMembers | memberlist) then empty else \"The members could not be read, so this list cannot be created. Send it back for revision with a note, or reject the run.\" end, if (.listName | nonblank) or (.proposedName | nonblank) then empty else \"No list name was given and none was proposed, so this list cannot be created. Send it back for revision with a note asking for a name, or reject the run.\" end] | join(\" \")",
+        "problem": "def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); def memberlist: type == \"array\" and all(.[]; type == \"object\"); def oneline: explode | map(if . < 32 or (. >= 127 and . <= 159) or . == 8232 or . == 8233 then 32 else . end) | implode; def names: [\"name\", \"fullname\", \"displayname\", \"companyname\", \"accountname\", \"contactname\", \"organizationname\", \"organisationname\", \"personname\", \"membername\"]; def memberlabel($i): . as $r | ([names[] as $n | ($r | to_entries[] | select((.key | ascii_downcase | gsub(\"[ _-]\"; \"\")) == $n and (.value | nonblank)) | .value)] | .[0]) // \"Member \\($i + 1)\"; def fits: (map(length + 1) | add // 0) <= 1900; def cut: .candidateMembers | memberlist and ([range(0; length) as $i | .[$i] | memberlabel($i) | oneline] | fits | not); [if (.candidateMembers | memberlist) then empty else \"The members could not be read, so this list cannot be created. Send it back for revision with a note, or reject the run.\" end, if (.listName | nonblank) or (.proposedName | nonblank) then empty else \"No list name was given and none was proposed, so this list cannot be created. Send it back for revision with a note asking for a name, or reject the run.\" end, if cut then \"The members are too many to show here in full, so this list cannot be created. Send it back for revision with a note asking for a smaller list, or reject the run.\" else empty end] | join(\" \")",
+        "cut": "def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); def memberlist: type == \"array\" and all(.[]; type == \"object\"); def oneline: explode | map(if . < 32 or (. >= 127 and . <= 159) or . == 8232 or . == 8233 then 32 else . end) | implode; def names: [\"name\", \"fullname\", \"displayname\", \"companyname\", \"accountname\", \"contactname\", \"organizationname\", \"organisationname\", \"personname\", \"membername\"]; def memberlabel($i): . as $r | ([names[] as $n | ($r | to_entries[] | select((.key | ascii_downcase | gsub(\"[ _-]\"; \"\")) == $n and (.value | nonblank)) | .value)] | .[0]) // \"Member \\($i + 1)\"; def fits: (map(length + 1) | add // 0) <= 1900; def cut: .candidateMembers | memberlist and ([range(0; length) as $i | .[$i] | memberlabel($i) | oneline] | fits | not); if cut then \"yes\" else \"\" end",
         "membersText": "def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); def memberlist: type == \"array\" and all(.[]; type == \"object\"); def oneline: explode | map(if . < 32 or (. >= 127 and . <= 159) or . == 8232 or . == 8233 then 32 else . end) | implode; def capped: . as $lines | (reduce range(0; $lines | length) as $i ({out: [], n: 0, more: 0}; if .more == 0 and (.n + ($lines[$i] | length) + 1) <= 1900 then .out += [$lines[$i]] | .n += (($lines[$i] | length) + 1) else .more += 1 end)) | (.out | join(\"\\n\")) + (if .more > 0 then \"\\n… and \\(.more) more\" else \"\" end); def names: [\"name\", \"fullname\", \"displayname\", \"companyname\", \"accountname\", \"contactname\", \"organizationname\", \"organisationname\", \"personname\", \"membername\"]; def memberlabel($i): . as $r | ([names[] as $n | ($r | to_entries[] | select((.key | ascii_downcase | gsub(\"[ _-]\"; \"\")) == $n and (.value | nonblank)) | .value)] | .[0]) // \"Member \\($i + 1)\"; .candidateMembers as $m | if ($m | memberlist | not) then \"The members could not be read.\" elif ($m | length) == 0 then \"No member was collected.\" else [range(0; $m | length) as $i | $m[$i] | memberlabel($i) | oneline] | capped end",
         "failuresText": "def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); def memberlist: type == \"array\" and all(.[]; type == \"object\"); def oneline: explode | map(if . < 32 or (. >= 127 and . <= 159) or . == 8232 or . == 8233 then 32 else . end) | implode; def capped: . as $lines | (reduce range(0; $lines | length) as $i ({out: [], n: 0, more: 0}; if .more == 0 and (.n + ($lines[$i] | length) + 1) <= 1900 then .out += [$lines[$i]] | .n += (($lines[$i] | length) + 1) else .more += 1 end)) | (.out | join(\"\\n\")) + (if .more > 0 then \"\\n… and \\(.more) more\" else \"\" end); .failures | if memberlist then [.[] | (\"Row \" + (if (.rowIndex | type) == \"number\" then (.rowIndex + 1 | tostring) else \"?\" end) + \": \" + ([.stage, .error] | map(select(nonblank)) | join(\" — \"))) | oneline] | capped else \"What could not be collected could not be read.\" end",
         "dispatchedRunsText": "def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); def memberlist: type == \"array\" and all(.[]; type == \"object\"); def oneline: explode | map(if . < 32 or (. >= 127 and . <= 159) or . == 8232 or . == 8233 then 32 else . end) | implode; def capped: . as $lines | (reduce range(0; $lines | length) as $i ({out: [], n: 0, more: 0}; if .more == 0 and (.n + ($lines[$i] | length) + 1) <= 1900 then .out += [$lines[$i]] | .n += (($lines[$i] | length) + 1) else .more += 1 end)) | (.out | join(\"\\n\")) + (if .more > 0 then \"\\n… and \\(.more) more\" else \"\" end); .dispatchedRuns | if memberlist then [range(0; length) as $i | .[$i] | ([.agent, .status, (if (.runId | nonblank) then \"run \" + .runId else empty end)] | map(select(nonblank)) | join(\" — \")) as $l | (if $l == \"\" then \"Run \\($i + 1)\" else $l end) | oneline] | capped else \"The runs this curation dispatched could not be read.\" end"
@@ -1968,8 +2089,8 @@
       "http_method": "POST",
       "data": {
         "agent_id": "list-curator-agent",
-        "system": "You are a list-curator collector. Dispatch the child agents per the SKILL.md with agent_list, agent_run and agent_run_get, and read the CRM with crm_account_get. Build the candidate member rows against the APPROVED outputSchema. The seedUrls and the outputSchema below are the values the person approved, edits included: use them as given. When the instructions below are not empty, they are the instructions the person gave: follow them and hand them to the scrape as its instructions. Do NOT create the list and do NOT add anyone to it - the list is created only after the person approves the members, by a later step. Return a single JSON object with {candidateMembers, dispatchedRuns, failures} - nothing else. dispatchedRuns lists one {runId, agent, status} entry per child run you started, so the person can open each of them. When you dispatch @cinatra-ai/web-scrape-agent with agent_run, its inputParams carry seedUrls, outputSchema and instructions, and outputSchemaSource as an empty object {} because the approved schema is handed over directly in outputSchema; a scrape dispatched without any of these four stops at a setup question nobody answers. When reviewAnswer is not empty, the person sent the previous candidate members back for revision: collect them again and follow the note in reviewAnswer.",
-        "user": "Collect the members for this curation against the approved schema.\nInputs:\n- intent: {{ intent }}\n- seedUrls: {{ seedUrls }}\n- outputSchema: {{ outputSchema }}\n- instructions: {{ instructions }}\n- targetMemberType: {{ targetMemberType }}\n- reviewAnswer: {{ reviewAnswer }}",
+        "system": "You are a list-curator collector. Dispatch the child agents per the SKILL.md with agent_list, agent_run and agent_run_get, and read the CRM with crm_account_get. Build the candidate member rows against the APPROVED outputSchema. The seedUrls and the outputSchema below are the values the person approved, edits included: use them as given. When the instructions below are not empty, they are the instructions the person gave: follow them and hand them to the scrape as its instructions. Do NOT create the list and do NOT add anyone to it - the list is created only after the person approves the members, by a later step. Return a single JSON object with {candidateMembers, dispatchedRuns, failures, listName} - nothing else. listName is the name you propose for the CRM list: the proposedName input, unless the note in reviewAnswer asks for a name or for another name, then the name it asks for; when proposedName is empty and the note names none, a short name you derive from the intent. dispatchedRuns lists one {runId, agent, status} entry per child run you started, so the person can open each of them. When you dispatch @cinatra-ai/web-scrape-agent with agent_run, its inputParams carry seedUrls, outputSchema and instructions, and outputSchemaSource as an empty object {} because the approved schema is handed over directly in outputSchema; a scrape dispatched without any of these four stops at a setup question nobody answers. When reviewAnswer is not empty, the person sent the previous candidate members back for revision: collect them again and follow the note in reviewAnswer.",
+        "user": "Collect the members for this curation against the approved schema.\nInputs:\n- intent: {{ intent }}\n- seedUrls: {{ seedUrls }}\n- outputSchema: {{ outputSchema }}\n- instructions: {{ instructions }}\n- targetMemberType: {{ targetMemberType }}\n- proposedName: {{ proposedName }}\n- reviewAnswer: {{ reviewAnswer }}",
         "agent_run_id": "{{ agent_run_id }}",
         "cinatra_llm": {
           "preferredProvider": "openai",
@@ -1996,6 +2117,11 @@
         },
         {
           "title": "instructions",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "proposedName",
           "type": "string",
           "default": ""
         },
@@ -2075,6 +2201,12 @@
               }
             }
           }
+        },
+        {
+          "title": "listName",
+          "type": "string",
+          "default": "",
+          "description": "The name proposed for the CRM list: the name propose proposed, unless the revise note asks for a name or for another one. The list review shows the run's own listName input when it is given, else this one."
         }
       ],
       "metadata": {
@@ -2097,7 +2229,7 @@
           "a2uiSurfaceId": "list-curator:final-list-review:input",
           "autoSkipWhenInputsPresent": false,
           "surfaceGateInputs": true,
-          "description": "This is the list that will be created and these are the members the run will try to add to it. The list is created in the CRM only after you approve it here. Adding a member can fail when create runs, after this review; such a member is not on the list. Here failures holds what collect reports: one entry per row that could not be collected or added (create has not run yet). A reject ends the run and no list is created; CRM records that discovery already created stay. The members, what could not be collected, the runs dispatched (each with its run id) and the list name are read-only facts beside a required decision and an optional note: an approve creates the list exactly as shown; a revise hands the note back to collect. The list name is the run's own listName input when it is given, else the name the agent proposed; an approve with neither, or with members that cannot be read, is refused with the sentence why and the review asked again.",
+          "description": "This is the list that will be created and these are the members the run will try to add to it. The list is created in the CRM only after you approve it here. Adding a member can fail when create runs, after this review; such a member is not on the list. Here failures holds what collect reports: one entry per row that could not be collected or added (create has not run yet). A reject ends the run and no list is created; CRM records that discovery already created stay. The members, what could not be collected, the runs dispatched (each with its run id) and the list name are read-only facts beside a required decision and an optional note: an approve creates the list exactly as shown; a revise hands the note back to collect, which collects again and proposes the list name again (a note can ask for a name). The list name is the run's own listName input when it is given, else the name collect proposed; an approve with neither, with members that cannot be read, or with more members than the review can show in full, is refused with the sentence why and the review asked again.",
           "inputMessageSchema": {
             "type": "object",
             "properties": {
@@ -2220,6 +2352,11 @@
             }
           },
           "default": []
+        },
+        {
+          "title": "cut",
+          "type": "string",
+          "default": ""
         }
       ],
       "outputs": [
@@ -2233,7 +2370,7 @@
       ],
       "input_mapping": {},
       "output_mapping": {},
-      "template": "{\"answer\": {{ answer | tojson | replace('`', '\\\\u0060') }}, \"shown\": {\"listName\": {{ listName | tojson | replace('`', '\\\\u0060') }}, \"candidateMembers\": {{ candidateMembers | tojson | replace('`', '\\\\u0060') }} } }",
+      "template": "{\"answer\": {{ answer | tojson | replace('`', '\\\\u0060') }}, \"shown\": {\"listName\": {{ listName | tojson | replace('`', '\\\\u0060') }}, \"candidateMembers\": {{ candidateMembers | tojson | replace('`', '\\\\u0060') }}, \"cut\": {{ cut | tojson | replace('`', '\\\\u0060') }} } }",
       "component_plugin_name": "NodesPlugin",
       "component_plugin_version": "26.1.0"
     },
@@ -2244,7 +2381,7 @@
       "metadata": {
         "cinatra": {
           "purpose": "parse-the-answer-of-list_gate",
-          "description": "Parses the answer given at list_gate, handed over by list_answer_wrap, and returns its verdict. The answer is read only when it is strict JSON: every token is written as JSON writes it, no object holds a key twice, and nothing but whitespace follows the value; a string that holds a lone high surrogate is refused, and a lone low surrogate is read as U+FFFD; JSON that differs only in spacing, in the escapes it uses or in how it writes a number is read the same. The verdict is the top-level \"decision\" (approve, revise or reject, else unknown); inside the attachment envelope it is read from the `text` only, which is read in the same way, never from the attachments; nested data gives no verdict. The strict JSON rule covers the whole answer, the attachments and nested data included, so a key twice or a token that JSON does not write anywhere in it makes the answer unknown. A decision field counts only when the answer's `approved` field and `text` field, where present beside it, read the same verdict; two signals that disagree make the answer unknown. Without a decision field, only {\"approved\": false} (reject), {\"approved\": true} and the host's snapshot of this review (approve) are known; the host's bare markers \"[Approved by operator]\" and \"[Rejected by operator]\" are compared exactly. Anything else is unknown. It also returns the listName that create uses, from the same answer, read in the same way: the answer's listName when it is a string that is not blank, else the name that the review showed. An approve is invalid, and the review is asked again, when the answer gives its list name blank (the host's own snapshot aside), when no name results, or when the members the review showed are not a list of records. A text counts as blank when it holds only whitespace, every Unicode whitespace counted. The answer's nested data and attachments give no value."
+          "description": "Parses the answer given at list_gate, handed over by list_answer_wrap, and returns its verdict. The answer is read only when it is strict JSON: every token is written as JSON writes it, no object holds a key twice, and nothing but whitespace follows the value; a string that holds a lone high surrogate is refused, and a lone low surrogate is read as U+FFFD; JSON that differs only in spacing, in the escapes it uses or in how it writes a number is read the same. The verdict is the top-level \"decision\" (approve, revise or reject, else unknown); inside the attachment envelope it is read from the `text` only, which is read in the same way, never from the attachments; nested data gives no verdict. The strict JSON rule covers the whole answer, the attachments and nested data included, so a key twice or a token that JSON does not write anywhere in it makes the answer unknown. A decision field counts only when the answer's `approved` field and `text` field, where present beside it, read the same verdict; two signals that disagree make the answer unknown. Without a decision field, only {\"approved\": false} (reject), {\"approved\": true} and the host's snapshot of this review (approve) are known; the host's bare markers \"[Approved by operator]\" and \"[Rejected by operator]\" are compared exactly. Anything else is unknown. It also returns the listName that create uses, from the same answer, read in the same way: the answer's listName when it is a string that is not blank, else the name that the review showed. An approve is invalid, and the review is asked again, when the answer gives its list name blank (the host's own snapshot aside), when no name results, when the members the review showed are not a list of records, or when the review could not show every member (`shown.cut`). A text counts as blank when it holds only whitespace, every Unicode whitespace counted. The answer's nested data and attachments give no value."
         }
       },
       "inputs": [
@@ -2271,7 +2408,7 @@
       "input_mapping": {},
       "output_mapping": {},
       "output_values": {
-        "verdict": "def known: if . == \"approve\" or . == \"revise\" or . == \"reject\" then . else \"unknown\" end; def strict: . as $raw | [scan(\"\\\"(?:[^\\\"\\\\\\\\\\\\x00-\\\\x1f]|\\\\\\\\[\\\"\\\\\\\\/bfnrt]|\\\\\\\\u[0-9a-fA-F]{4})*\\\"|-?(?:0|[1-9][0-9]*)(?:\\\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?(?![0-9.eE+-])|true|false|null|[{}\\\\[\\\\]:,]|[ \\\\t\\\\n\\\\r]+\")] as $tok | if ($tok | add // \"\") != $raw then [] elif (reduce ($tok[] | select(test(\"^[ \\\\t\\\\n\\\\r]\") | not)) as $t ({s: [], k: null, ok: true}; if .ok | not then . elif $t == \"{\" then .s += [[]] | .k = null elif $t == \"[\" then .s += [null] | .k = null elif $t == \"}\" or $t == \"]\" then .s |= .[:-1] | .k = null elif $t == \":\" then (if .k == null or (.s | length) == 0 or (.s[-1] | type) != \"array\" then .ok = false else (.k | fromjson) as $key | (.s | length - 1) as $n | if any(.s[$n][]; . == $key) then .ok = false else .s[$n] += [$key] | .k = null end end) elif ($t | startswith(\"\\\"\")) then .k = $t else .k = null end) | .ok) | not then [] else [try fromjson] end; def textverdict(f): if type != \"string\" then \"unknown\" elif . == \"[Approved by operator]\" then \"approve\" elif . == \"[Rejected by operator]\" then \"reject\" else (strict as $p | if ($p | length) == 1 then ($p[0] | f) else \"unknown\" end) end; def verdict: if type != \"object\" then \"unknown\" elif has(\"decision\") then ((.decision | known) as $d | if has(\"approved\") and (if .approved == true then \"approve\" elif .approved == false then \"reject\" else \"unknown\" end) != $d then \"unknown\" elif has(\"text\") and (.text | textverdict(verdict)) != $d then \"unknown\" else $d end) elif . == {\"approved\": false} then \"reject\" elif . == {\"approved\": true} then \"approve\" elif keys_unsorted == [\"type\", \"listName\", \"memberRefs\", \"memberCount\", \"snapshotAt\"] and .type == \"final-list\" then \"approve\" else \"unknown\" end; def parsed: if type == \"string\" then (strict | if length == 1 then .[0] else null end) else null end; def given: (.answer | parsed) | if type == \"object\" and keys_unsorted == [\"text\", \"attachments\"] then (.text | parsed) else . end; def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); def memberlist: type == \"array\" and all(.[]; type == \"object\"); def namevalue: given as $g | if ($g | type) == \"object\" and ($g | has(\"listName\")) and ($g.listName | nonblank) then $g.listName else .shown.listName end; def nameblank: given as $g | ($g | type) == \"object\" and ($g.listName | type) == \"string\" and ($g.listName | nonblank | not) and ((($g | keys_unsorted) == [\"type\", \"listName\", \"memberRefs\", \"memberCount\", \"snapshotAt\"] and $g.type == \"final-list\") | not); (if type == \"object\" and keys_unsorted == [\"answer\", \"shown\"] then (.answer | textverdict(if type == \"object\" and keys_unsorted == [\"text\", \"attachments\"] then (.text | textverdict(verdict)) else verdict end)) else \"unknown\" end) as $v | if $v == \"approve\" and ((nameblank | not) and (namevalue | nonblank) and (.shown.candidateMembers | memberlist) | not) then \"invalid\" else $v end",
+        "verdict": "def known: if . == \"approve\" or . == \"revise\" or . == \"reject\" then . else \"unknown\" end; def strict: . as $raw | [scan(\"\\\"(?:[^\\\"\\\\\\\\\\\\x00-\\\\x1f]|\\\\\\\\[\\\"\\\\\\\\/bfnrt]|\\\\\\\\u[0-9a-fA-F]{4})*\\\"|-?(?:0|[1-9][0-9]*)(?:\\\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?(?![0-9.eE+-])|true|false|null|[{}\\\\[\\\\]:,]|[ \\\\t\\\\n\\\\r]+\")] as $tok | if ($tok | add // \"\") != $raw then [] elif (reduce ($tok[] | select(test(\"^[ \\\\t\\\\n\\\\r]\") | not)) as $t ({s: [], k: null, ok: true}; if .ok | not then . elif $t == \"{\" then .s += [[]] | .k = null elif $t == \"[\" then .s += [null] | .k = null elif $t == \"}\" or $t == \"]\" then .s |= .[:-1] | .k = null elif $t == \":\" then (if .k == null or (.s | length) == 0 or (.s[-1] | type) != \"array\" then .ok = false else (.k | fromjson) as $key | (.s | length - 1) as $n | if any(.s[$n][]; . == $key) then .ok = false else .s[$n] += [$key] | .k = null end end) elif ($t | startswith(\"\\\"\")) then .k = $t else .k = null end) | .ok) | not then [] else [try fromjson] end; def textverdict(f): if type != \"string\" then \"unknown\" elif . == \"[Approved by operator]\" then \"approve\" elif . == \"[Rejected by operator]\" then \"reject\" else (strict as $p | if ($p | length) == 1 then ($p[0] | f) else \"unknown\" end) end; def verdict: if type != \"object\" then \"unknown\" elif has(\"decision\") then ((.decision | known) as $d | if has(\"approved\") and (if .approved == true then \"approve\" elif .approved == false then \"reject\" else \"unknown\" end) != $d then \"unknown\" elif has(\"text\") and (.text | textverdict(verdict)) != $d then \"unknown\" else $d end) elif . == {\"approved\": false} then \"reject\" elif . == {\"approved\": true} then \"approve\" elif keys_unsorted == [\"type\", \"listName\", \"memberRefs\", \"memberCount\", \"snapshotAt\"] and .type == \"final-list\" then \"approve\" else \"unknown\" end; def parsed: if type == \"string\" then (strict | if length == 1 then .[0] else null end) else null end; def given: (.answer | parsed) | if type == \"object\" and keys_unsorted == [\"text\", \"attachments\"] then (.text | parsed) else . end; def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); def memberlist: type == \"array\" and all(.[]; type == \"object\"); def namevalue: given as $g | if ($g | type) == \"object\" and ($g | has(\"listName\")) and ($g.listName | nonblank) then $g.listName else .shown.listName end; def nameblank: given as $g | ($g | type) == \"object\" and ($g.listName | type) == \"string\" and ($g.listName | nonblank | not) and ((($g | keys_unsorted) == [\"type\", \"listName\", \"memberRefs\", \"memberCount\", \"snapshotAt\"] and $g.type == \"final-list\") | not); (if type == \"object\" and keys_unsorted == [\"answer\", \"shown\"] then (.answer | textverdict(if type == \"object\" and keys_unsorted == [\"text\", \"attachments\"] then (.text | textverdict(verdict)) else verdict end)) else \"unknown\" end) as $v | if $v == \"approve\" and (.shown.cut == \"yes\" or ((nameblank | not) and (namevalue | nonblank) and (.shown.candidateMembers | memberlist) | not)) then \"invalid\" else $v end",
         "listName": "def strict: . as $raw | [scan(\"\\\"(?:[^\\\"\\\\\\\\\\\\x00-\\\\x1f]|\\\\\\\\[\\\"\\\\\\\\/bfnrt]|\\\\\\\\u[0-9a-fA-F]{4})*\\\"|-?(?:0|[1-9][0-9]*)(?:\\\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?(?![0-9.eE+-])|true|false|null|[{}\\\\[\\\\]:,]|[ \\\\t\\\\n\\\\r]+\")] as $tok | if ($tok | add // \"\") != $raw then [] elif (reduce ($tok[] | select(test(\"^[ \\\\t\\\\n\\\\r]\") | not)) as $t ({s: [], k: null, ok: true}; if .ok | not then . elif $t == \"{\" then .s += [[]] | .k = null elif $t == \"[\" then .s += [null] | .k = null elif $t == \"}\" or $t == \"]\" then .s |= .[:-1] | .k = null elif $t == \":\" then (if .k == null or (.s | length) == 0 or (.s[-1] | type) != \"array\" then .ok = false else (.k | fromjson) as $key | (.s | length - 1) as $n | if any(.s[$n][]; . == $key) then .ok = false else .s[$n] += [$key] | .k = null end end) elif ($t | startswith(\"\\\"\")) then .k = $t else .k = null end) | .ok) | not then [] else [try fromjson] end; def parsed: if type == \"string\" then (strict | if length == 1 then .[0] else null end) else null end; def given: (.answer | parsed) | if type == \"object\" and keys_unsorted == [\"text\", \"attachments\"] then (.text | parsed) else . end; def ws: \"[\\\\t\\\\n\\u000b\\\\f\\\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\"; def nonblank: type == \"string\" and (test(\"\\\\A\" + ws + \"*\\\\z\") | not); def namevalue: given as $g | if ($g | type) == \"object\" and ($g | has(\"listName\")) and ($g.listName | nonblank) then $g.listName else .shown.listName end; namevalue | if type == \"string\" then . else null end"
       },
       "llm_config": null,

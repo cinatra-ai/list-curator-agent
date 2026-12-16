@@ -102,10 +102,20 @@ describe("the parse step gives a value for every output on a text it reads", () 
       expect(sourcesOf("schema_texts_wrap", field)).toEqual([`propose.${field}`]);
       expect(sourcesOf("schema_gate", `${field}Text`)).toEqual([`schema_texts.${field}Text`]);
     }
-    // The list name is the run's own listName input when given, else the name propose proposed; the review shows
-    // it and the parse step falls back to it, so create writes exactly the name shown (cinatra#5851).
+    // The instructions propose gives are shown as a fact and handed to the parse step, which hands exactly them to
+    // collect on an approve (cinatra#5851).
+    expect(sourcesOf("schema_texts_wrap", "instructions")).toEqual(["propose.instructions"]);
+    expect(sourcesOf("schema_gate", "instructionsText")).toEqual(["schema_texts.instructionsText"]);
+    expect(sourcesOf("schema_answer_wrap", "instructions")).toEqual(["propose.instructions"]);
+    // Whether each review could show its values in full reaches its parse step, which refuses an approve otherwise.
+    expect(sourcesOf("schema_answer_wrap", "cut")).toEqual(["schema_texts.cut"]);
+    expect(sourcesOf("list_answer_wrap", "cut")).toEqual(["list_texts.cut"]);
+    // The list name is the run's own listName input when given, else the name collect proposed from propose's and
+    // the revise note; the review shows it and the parse step falls back to it, so create writes exactly the name
+    // shown (cinatra#5851).
     expect(sourcesOf("list_texts_wrap", "listName")).toEqual(["start.listName"]);
-    expect(sourcesOf("list_texts_wrap", "proposedName")).toEqual(["propose.listName"]);
+    expect(sourcesOf("list_texts_wrap", "proposedName")).toEqual(["collect.listName"]);
+    expect(sourcesOf("collect", "proposedName")).toEqual(["propose.listName"]);
     expect(sourcesOf("list_gate", "listName")).toEqual(["list_texts.listName"]);
     expect(sourcesOf("list_answer_wrap", "listName")).toEqual(["list_texts.listName"]);
   });
@@ -116,7 +126,7 @@ describe("the review's input schema asks only for a decision and a note", () => 
 
   it("shows every value of the proposal and the collection as a read-only fact", () => {
     for (const [gate, facts] of [
-      ["schema_gate", ["plan", "seedUrlsText", "outputSchemaText", "problem"]],
+      ["schema_gate", ["plan", "seedUrlsText", "outputSchemaText", "instructionsText", "problem"]],
       ["list_gate", ["listName", "membersText", "failuresText", "dispatchedRunsText", "problem"]],
     ]) {
       const props = schemaOf(gate).properties;
