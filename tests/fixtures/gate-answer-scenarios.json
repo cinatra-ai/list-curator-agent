@@ -1747,7 +1747,7 @@
   {
     "name": "edits: the three edits at the scrape-plan review reach collect",
     "answers": [
-      "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}},\"instructions\":\"Read the team page only.\"}",
+      "{\"decision\":\"approve\",\"seedUrlsText\":\"https://example.test/edited-1\\nhttps://example.test/edited-2\",\"outputSchemaText\":\"{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"name\\\":{\\\"type\\\":\\\"string\\\"}}}\",\"instructionsText\":\"Read the team page only.\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -1825,7 +1825,7 @@
   {
     "name": "edits: edits at both reviews reach both steps",
     "answers": [
-      "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}},\"instructions\":\"Read the team page only.\"}",
+      "{\"decision\":\"approve\",\"seedUrlsText\":\"https://example.test/edited-1\\nhttps://example.test/edited-2\",\"outputSchemaText\":\"{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"name\\\":{\\\"type\\\":\\\"string\\\"}}}\",\"instructionsText\":\"Read the team page only.\"}",
       "{\"decision\":\"approve\",\"listName\":\"Renamed\"}"
     ],
     "runs": [
@@ -1903,7 +1903,7 @@
   {
     "name": "edits: an approve that sends the values shown unchanged runs with them",
     "answers": [
-      "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/a\"],\"outputSchema\":{\"type\":\"object\"},\"instructions\":\"\"}",
+      "{\"decision\":\"approve\",\"seedUrlsText\":\"https://example.test/a\",\"outputSchemaText\":\"{\\\"type\\\":\\\"object\\\"}\"}",
       "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
@@ -2011,7 +2011,7 @@
   {
     "name": "edits: only the seed URLs edited: the schema and the instructions stay as shown",
     "answers": [
-      "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"]}",
+      "{\"decision\":\"approve\",\"seedUrlsText\":\"  https://example.test/edited-1 \\n \\t\\n  https://example.test/edited-2 \\n\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2048,7 +2048,7 @@
   {
     "name": "edits: only the schema edited: the seed URLs and the instructions stay as shown",
     "answers": [
-      "{\"decision\":\"approve\",\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}}}",
+      "{\"decision\":\"approve\",\"outputSchemaText\":\"{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"name\\\":{\\\"type\\\":\\\"string\\\"}}}\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2089,7 +2089,7 @@
   {
     "name": "edits: only the instructions edited: the seed URLs and the schema stay as shown",
     "answers": [
-      "{\"decision\":\"approve\",\"instructions\":\"Read the team page only.\"}",
+      "{\"decision\":\"approve\",\"instructionsText\":\"Read the team page only.\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2125,7 +2125,7 @@
   {
     "name": "edits: edits in the attachment envelope's text reach both steps",
     "answers": [
-      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"seedUrls\\\":[\\\"https://example.test/edited-1\\\",\\\"https://example.test/edited-2\\\"],\\\"outputSchema\\\":{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"name\\\":{\\\"type\\\":\\\"string\\\"}}},\\\"instructions\\\":\\\"Read the team page only.\\\"}\",\"attachments\":[]}",
+      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"seedUrlsText\\\":\\\"https://example.test/edited-1\\\\nhttps://example.test/edited-2\\\",\\\"outputSchemaText\\\":\\\"{\\\\\\\"type\\\\\\\":\\\\\\\"object\\\\\\\",\\\\\\\"properties\\\\\\\":{\\\\\\\"name\\\\\\\":{\\\\\\\"type\\\\\\\":\\\\\\\"string\\\\\\\"}}}\\\",\\\"instructionsText\\\":\\\"Read the team page only.\\\"}\",\"attachments\":[]}",
       "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"listName\\\":\\\"Renamed\\\"}\",\"attachments\":[]}"
     ],
     "runs": [
@@ -2165,7 +2165,7 @@
     ]
   },
   {
-    "name": "edits: edits in the host's snapshot reach both steps",
+    "name": "edits: snapshots keep the proposed scrape values and supply the list name",
     "answers": [
       "{\"type\":\"scrape-schema\",\"instructions\":\"Read the team page only.\",\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}},\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"snapshotAt\":\"2026-01-01T00:00:00.000Z\"}",
       "{\"type\":\"final-list\",\"listName\":\"Renamed\",\"memberRefs\":[],\"memberCount\":0,\"snapshotAt\":\"2026-01-01T00:00:00.000Z\"}"
@@ -2183,18 +2183,12 @@
         "call": 0,
         "inputs": {
           "seedUrls": [
-            "https://example.test/edited-1",
-            "https://example.test/edited-2"
+            "https://example.test/a"
           ],
           "outputSchema": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              }
-            }
+            "type": "object"
           },
-          "instructions": "Read the team page only."
+          "instructions": ""
         }
       },
       {
@@ -2243,7 +2237,7 @@
     ]
   },
   {
-    "name": "edits: the host's snapshot with the default schema and edited seed URLs runs with the schema shown",
+    "name": "edits: snapshot seed URLs leave the proposal unchanged",
     "answers": [
       "{\"type\":\"scrape-schema\",\"instructions\":\"\",\"outputSchema\":{\"type\":\"object\",\"properties\":{}},\"seedUrls\":[\"https://example.test/edited-1\"],\"snapshotAt\":\"2026-01-01T00:00:00.000Z\"}",
       "{\"decision\":\"approve\"}"
@@ -2261,7 +2255,7 @@
         "call": 0,
         "inputs": {
           "seedUrls": [
-            "https://example.test/edited-1"
+            "https://example.test/a"
           ],
           "outputSchema": {
             "type": "object"
@@ -2281,7 +2275,7 @@
   {
     "name": "edits: an object schema with no properties outside a snapshot reaches collect",
     "answers": [
-      "{\"decision\":\"approve\",\"outputSchema\":{\"type\":\"object\",\"properties\":{}}}",
+      "{\"decision\":\"approve\",\"outputSchemaText\":\"{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{}}\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2316,7 +2310,7 @@
     ]
   },
   {
-    "name": "edits: a schema that is a number runs with the schema shown",
+    "name": "ignored legacy keys: a schema that is a number runs with the schema shown",
     "answers": [
       "{\"decision\":\"approve\",\"outputSchema\":7}",
       "{\"decision\":\"approve\"}"
@@ -2354,7 +2348,7 @@
   {
     "name": "edits: a decision with the snapshot's type and an object schema with no properties reaches collect",
     "answers": [
-      "{\"decision\":\"approve\",\"type\":\"scrape-schema\",\"outputSchema\":{\"type\":\"object\",\"properties\":{}}}",
+      "{\"decision\":\"approve\",\"type\":\"scrape-schema\",\"outputSchemaText\":\"{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{}}\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2391,7 +2385,7 @@
   {
     "name": "edits: the same answer in the attachment envelope reaches collect",
     "answers": [
-      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"type\\\":\\\"scrape-schema\\\",\\\"outputSchema\\\":{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{}}}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\"}]}",
+      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"type\\\":\\\"scrape-schema\\\",\\\"outputSchemaText\\\":\\\"{\\\\\\\"type\\\\\\\":\\\\\\\"object\\\\\\\",\\\\\\\"properties\\\\\\\":{}}\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\"}]}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2426,9 +2420,9 @@
     ]
   },
   {
-    "name": "edits: a decision beside every key of the host's snapshot is an answer, and its schema reaches collect",
+    "name": "edits: a decision with snapshot metadata accepts form fields",
     "answers": [
-      "{\"decision\":\"approve\",\"type\":\"scrape-schema\",\"instructions\":\"\",\"outputSchema\":{\"type\":\"object\",\"properties\":{}},\"seedUrls\":[\"https://example.test/edited-1\"],\"snapshotAt\":\"2026-01-01T00:00:00.000Z\"}",
+      "{\"decision\":\"approve\",\"type\":\"scrape-schema\",\"snapshotAt\":\"2026-01-01T00:00:00.000Z\",\"seedUrlsText\":\"https://example.test/edited-1\",\"outputSchemaText\":\"{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{}}\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2463,7 +2457,7 @@
     ]
   },
   {
-    "name": "edits: the host's snapshot in the attachment envelope runs with the schema shown",
+    "name": "edits: a snapshot in the attachment envelope keeps the proposed scrape values",
     "answers": [
       "{\"text\":\"{\\\"type\\\":\\\"scrape-schema\\\",\\\"instructions\\\":\\\"\\\",\\\"outputSchema\\\":{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{}},\\\"seedUrls\\\":[\\\"https://example.test/edited-1\\\"],\\\"snapshotAt\\\":\\\"2026-01-01T00:00:00.000Z\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\"}]}",
       "{\"decision\":\"approve\"}"
@@ -2481,7 +2475,7 @@
         "call": 0,
         "inputs": {
           "seedUrls": [
-            "https://example.test/edited-1"
+            "https://example.test/a"
           ],
           "outputSchema": {
             "type": "object"
@@ -2501,7 +2495,7 @@
   {
     "name": "edits: seed URLs sent with a revise do not reach collect after a bare approve",
     "answers": [
-      "{\"decision\":\"revise\",\"seedUrls\":[\"https://example.test/ignored\"]}",
+      "{\"decision\":\"revise\",\"seedUrlsText\":\"https://example.test/ignored\"}",
       "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
@@ -2539,7 +2533,7 @@
   {
     "name": "edits: an attachment that names values is not an edit",
     "answers": [
-      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\"}\",\"attachments\":[{\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"listName\":\"Renamed\"}]}",
+      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\"}\",\"attachments\":[{\"listName\":\"Renamed\",\"seedUrlsText\":\"https://example.test/edited-1\\nhttps://example.test/edited-2\"}]}",
       "{\"text\":\"{\\\"decision\\\":\\\"approve\\\"}\",\"attachments\":[{\"listName\":\"Renamed\"}]}"
     ],
     "runs": [
@@ -2575,7 +2569,7 @@
   {
     "name": "edits: nested data that names values is not an edit",
     "answers": [
-      "{\"decision\":\"approve\",\"data\":{\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}}}}",
+      "{\"decision\":\"approve\",\"data\":{\"seedUrlsText\":\"https://example.test/edited-1\\nhttps://example.test/edited-2\",\"outputSchemaText\":\"{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"name\\\":{\\\"type\\\":\\\"string\\\"}}}\"}}",
       "{\"decision\":\"approve\",\"data\":{\"listName\":\"Renamed\"}}"
     ],
     "runs": [
@@ -2609,7 +2603,7 @@
     ]
   },
   {
-    "name": "edits: an empty seed URL list runs with the seed URLs shown",
+    "name": "ignored legacy keys: an empty seed URL list runs with the seed URLs shown",
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":[]}",
       "{\"decision\":\"approve\"}"
@@ -2645,7 +2639,7 @@
     ]
   },
   {
-    "name": "edits: a seed URL list with a blank entry runs with the seed URLs shown",
+    "name": "ignored legacy keys: a seed URL list with a blank entry runs with the seed URLs shown",
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/b\",\"  \"]}",
       "{\"decision\":\"approve\"}"
@@ -2681,7 +2675,7 @@
     ]
   },
   {
-    "name": "edits: a seed URL list with a number runs with the seed URLs shown",
+    "name": "ignored legacy keys: a seed URL list with a number runs with the seed URLs shown",
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/b\",1]}",
       "{\"decision\":\"approve\"}"
@@ -2717,7 +2711,7 @@
     ]
   },
   {
-    "name": "edits: seed URLs that are not a list run with the seed URLs shown",
+    "name": "ignored legacy keys: seed URLs that are not a list run with the seed URLs shown",
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":\"https://example.test/b\"}",
       "{\"decision\":\"approve\"}"
@@ -2753,7 +2747,7 @@
     ]
   },
   {
-    "name": "edits: a schema that is not an object runs with the schema shown",
+    "name": "ignored legacy keys: a schema that is not an object runs with the schema shown",
     "answers": [
       "{\"decision\":\"approve\",\"outputSchema\":[\"a\"]}",
       "{\"decision\":\"approve\"}"
@@ -2789,7 +2783,7 @@
     ]
   },
   {
-    "name": "edits: instructions that are not a string run with no instructions",
+    "name": "ignored legacy keys: instructions that are not a string run with no instructions",
     "answers": [
       "{\"decision\":\"approve\",\"instructions\":7}",
       "{\"decision\":\"approve\"}"
@@ -2900,7 +2894,7 @@
   {
     "name": "edits: edited values keep their characters",
     "answers": [
-      "{\"decision\":\"approve\",\"instructions\":\"Use `code` <b> & 'quotes' \\\"too\\\" é\\n```\\nend\",\"outputSchema\":{\"title\":\"`a` <b>\"}}",
+      "{\"decision\":\"approve\",\"instructionsText\":\"Use `code` <b> & 'quotes' \\\"too\\\" é\\n```\\nend\",\"outputSchemaText\":\"{\\\"title\\\":\\\"`a` <b>\\\"}\"}",
       "{\"decision\":\"approve\",\"listName\":\"R&D `list` <b> é\"}"
     ],
     "runs": [
@@ -2936,7 +2930,7 @@
   {
     "name": "edits: a list revise keeps the edited plan for the second collect",
     "answers": [
-      "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}},\"instructions\":\"Read the team page only.\"}",
+      "{\"decision\":\"approve\",\"seedUrlsText\":\"https://example.test/edited-1\\nhttps://example.test/edited-2\",\"outputSchemaText\":\"{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"name\\\":{\\\"type\\\":\\\"string\\\"}}}\",\"instructionsText\":\"Read the team page only.\"}",
       "{\"decision\":\"revise\",\"note\":\"again\"}",
       "{\"decision\":\"approve\"}"
     ],
@@ -3038,8 +3032,8 @@
   {
     "name": "edits: a schema revise, then an edited approve",
     "answers": [
-      "{\"decision\":\"revise\",\"note\":\"other pages\",\"seedUrls\":[\"https://example.test/ignored\"]}",
-      "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}},\"instructions\":\"Read the team page only.\"}",
+      "{\"decision\":\"revise\",\"note\":\"other pages\",\"seedUrlsText\":\"https://example.test/ignored\"}",
+      "{\"decision\":\"approve\",\"seedUrlsText\":\"https://example.test/edited-1\\nhttps://example.test/edited-2\",\"outputSchemaText\":\"{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"name\\\":{\\\"type\\\":\\\"string\\\"}}}\",\"instructionsText\":\"Read the team page only.\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -3082,7 +3076,7 @@
   {
     "name": "edits: a reject with edits at the scrape-plan review collects nothing",
     "answers": [
-      "{\"decision\":\"reject\",\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}},\"instructions\":\"Read the team page only.\"}"
+      "{\"decision\":\"reject\",\"seedUrlsText\":\"https://example.test/edited-1\\nhttps://example.test/edited-2\",\"outputSchemaText\":\"{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"name\\\":{\\\"type\\\":\\\"string\\\"}}}\",\"instructionsText\":\"Read the team page only.\"}"
     ],
     "runs": [
       "propose"
@@ -3093,7 +3087,7 @@
   {
     "name": "edits: a reject with a name at the list review creates nothing",
     "answers": [
-      "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}},\"instructions\":\"Read the team page only.\"}",
+      "{\"decision\":\"approve\",\"seedUrlsText\":\"https://example.test/edited-1\\nhttps://example.test/edited-2\",\"outputSchemaText\":\"{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"name\\\":{\\\"type\\\":\\\"string\\\"}}}\",\"instructionsText\":\"Read the team page only.\"}",
       "{\"decision\":\"reject\",\"listName\":\"Renamed\"}"
     ],
     "runs": [
@@ -3161,7 +3155,7 @@
     ]
   },
   {
-    "name": "form: texts an answer still carries edit nothing: the approve takes the proposal as shown",
+    "name": "form: seed pages and schema come from the scrape review",
     "answers": [
       "{\"seedUrlsText\":\"https://example.test/other\",\"outputSchemaText\":\"{\\\"x\\\":1}\",\"listName\":\"Other\",\"decision\":\"approve\",\"note\":\"\"}",
       "{\"decision\":\"approve\",\"note\":\"\"}"
@@ -3179,10 +3173,10 @@
         "call": 0,
         "inputs": {
           "seedUrls": [
-            "https://example.test/a"
+            "https://example.test/other"
           ],
           "outputSchema": {
-            "type": "object"
+            "x": 1
           },
           "instructions": ""
         }

@@ -85,10 +85,11 @@ describe("the parse step gives a value for every output on a text it reads", () 
   // The pinned runtime fills an output that its jq program did not give with the
   // output's default, and refuses a step output with no default.
   for (const { parse, inputs, fallback } of WIRED) {
+    const outputs = parse === "schema_decision_parse" ? [...inputs, "schemaError"] : inputs;
     it(`${parse} declares ${inputs.join(", ")} beside the verdict, each with a default`, () => {
       const node = refs[parse];
-      expect(Object.keys(node.output_values)).toEqual(["verdict", ...inputs]);
-      expect(node.outputs.map((o) => o.title)).toEqual(["verdict", ...inputs]);
+      expect(Object.keys(node.output_values)).toEqual(["verdict", ...outputs]);
+      expect(node.outputs.map((o) => o.title)).toEqual(["verdict", ...outputs]);
       for (const input of inputs) {
         expect(node.outputs.find((o) => o.title === input).default).toEqual(fallback[input]);
       }
@@ -102,8 +103,6 @@ describe("the parse step gives a value for every output on a text it reads", () 
       expect(sourcesOf("schema_texts_wrap", field)).toEqual([`propose.${field}`]);
       expect(sourcesOf("schema_gate", `${field}Text`)).toEqual([`schema_texts.${field}Text`]);
     }
-    // The instructions propose gives are shown as a fact and handed to the parse step, which hands exactly them to
-    // collect on an approve (cinatra#5851).
     expect(sourcesOf("schema_texts_wrap", "instructions")).toEqual(["propose.instructions"]);
     expect(sourcesOf("schema_gate", "instructionsText")).toEqual(["schema_texts.instructionsText"]);
     expect(sourcesOf("schema_answer_wrap", "instructions")).toEqual(["propose.instructions"]);
@@ -121,26 +120,28 @@ describe("the parse step gives a value for every output on a text it reads", () 
   });
 });
 
-describe("the review's input schema asks only for a decision and a note", () => {
-  const schemaOf = (id) => refs[id].metadata.cinatra.inputMessageSchema;
-
-  it("shows every value of the proposal and the collection as a read-only fact", () => {
-    for (const [gate, facts] of [
-      ["schema_gate", ["plan", "seedUrlsText", "outputSchemaText", "instructionsText", "problem"]],
-      ["list_gate", ["listName", "membersText", "failuresText", "dispatchedRunsText", "problem"]],
-    ]) {
-      const props = schemaOf(gate).properties;
-      for (const field of facts) expect(props[field]?.readOnly, `${gate}.${field} is read-only`).toBe(true);
-    }
-  });
-
-  it("asks for nothing else than the required decision and an optional note", () => {
-    for (const gate of ["schema_gate", "list_gate"]) {
-      const props = schemaOf(gate).properties;
-      const asked = Object.keys(props).filter((name) => props[name].readOnly !== true);
-      expect(asked, gate).toEqual(["decision", "note"]);
-      expect(props.decision["x-required"]).toBe(true);
-      expect(props.note["x-required"]).toBeUndefined();
-    }
-  });
+describe("review form fields", () => {
+  for (const [gate, editable, facts] of [
+    ["schema_gate", ["seedUrlsText", "outputSchemaText", "instructionsText"], ["plan", "problem", "schemaError"]],
+    ["list_gate", ["listName"], ["membersText", "failuresText", "dispatchedRunsText", "problem"]],
+  ]) {
+    it(`${gate} preloads optional edits and requires only the decision`, () => {
+      const { properties, required } = refs[gate].metadata.cinatra.inputMessageSchema;
+      expect(required).toEqual(["decision"]);
+      expect(properties.decision["x-required"]).toBe(true);
+      expect(properties.note["x-required"]).toBeUndefined();
+      for (const key of facts) expect(properties[key].readOnly).toBe(true);
+      for (const key of editable) {
+        const field = properties[key];
+        expect(field.type).toBe("string");
+        expect(field.readOnly).toBeUndefined();
+        expect(field["x-required"]).toBeUndefined();
+        expect(sourcesOf(gate, key)).toEqual([gate.replace("_gate", "_texts.") + key]);
+        if (key === "listName") {
+          expect(field["x-multiline"]).toBeUndefined();
+          expect(field.description?.length ?? 0).toBeLessThanOrEqual(80);
+        } else expect(field["x-multiline"]).toBe(true);
+      }
+    });
+  }
 });

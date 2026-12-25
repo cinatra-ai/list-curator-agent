@@ -44,11 +44,12 @@ describe("the review gates hand their inputs to the screen", () => {
 
   it("each review gate takes the values that its form shows", () => {
     expect(titles(refs.schema_gate)).toEqual(
-      expect.arrayContaining(["outputSchemaText", "seedUrlsText", "plan", "problem"]),
+      expect.arrayContaining(["outputSchemaText", "seedUrlsText", "instructionsText", "plan", "problem"]),
     );
     expect(titles(refs.list_gate)).toEqual(
       expect.arrayContaining(["membersText", "listName", "failuresText", "dispatchedRunsText"]),
     );
+    expect(edges).toContain("schema_decision_parse schemaError schema_gate schemaError");
     // Every input is a property of the form the step asks with.
     for (const gate of gates) {
       const shown = Object.keys(gate.metadata.cinatra.inputMessageSchema.properties);
@@ -59,10 +60,10 @@ describe("the review gates hand their inputs to the screen", () => {
   it("the scrape gate takes the proposal as text through schema_texts", () => {
     // propose's seed pages, scrape schema and plan reach the gate through the
     // step that writes them as the form's texts.
-    for (const key of ["outputSchema", "seedUrls", "plan"]) {
+    for (const key of ["outputSchema", "seedUrls", "instructions", "plan"]) {
       expect(edges).toContain(`propose ${key} schema_texts_wrap ${key}`);
     }
-    for (const key of ["outputSchemaText", "seedUrlsText", "plan", "problem"]) {
+    for (const key of ["outputSchemaText", "seedUrlsText", "instructionsText", "plan", "problem"]) {
       expect(edges).toContain(`schema_texts ${key} schema_gate ${key}`);
     }
   });

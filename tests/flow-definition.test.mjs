@@ -272,6 +272,7 @@ test("the steps run in this order and hand on these values", () => {
     "schema_decision.output > schema_branch.decision",
     "schema_decision_parse.instructions > collect.instructions",
     "schema_decision_parse.outputSchema > collect.outputSchema",
+    "schema_decision_parse.schemaError > schema_gate.schemaError",
     "schema_decision_parse.seedUrls > collect.seedUrls",
     "schema_decision_parse.verdict > schema_decision.verdict",
     "schema_gate.userResponse > propose.reviewAnswer",

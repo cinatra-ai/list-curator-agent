@@ -102,13 +102,15 @@ describe("the scrape-schema-review gate", () => {
     const [gateId, gate] = gateBySurface(SCHEMA_REVIEW);
     const schema = gate.metadata.cinatra.inputMessageSchema;
     expect(Object.keys(schema.properties)).toEqual(
-      expect.arrayContaining(["outputSchemaText", "seedUrlsText", "plan", "decision"]),
+      expect.arrayContaining(["outputSchemaText", "seedUrlsText", "instructionsText", "plan", "decision"]),
     );
-    expect(schema.required).toContain("decision");
+    expect(schema.required).toEqual(["decision"]);
+    expect(schema.properties.seedUrlsText.description).toMatch(/one address per line/i);
+    expect(schema.properties.outputSchemaText.description).toContain("JSON");
     const fed = oas.data_flow_connections
       .filter((e) => e.destination_node.$component_ref === gateId)
       .map((e) => e.destination_input);
-    expect(fed).toEqual(expect.arrayContaining(["outputSchemaText", "seedUrlsText", "plan"]));
+    expect(fed).toEqual(expect.arrayContaining(["outputSchemaText", "seedUrlsText", "instructionsText", "plan"]));
   });
 
   it("is the only road to the step that scrapes and to the step that writes", () => {

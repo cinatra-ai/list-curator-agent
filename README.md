@@ -1,14 +1,18 @@
 # List Curator Agent
 
-Turn a natural-language ask like "Y Combinator W24 batch — get founder contacts" into a clean, reviewed CRM list. The agent proposes seed sources and a scrape plan, pauses for your approval (Gate 1), runs web scraping and company/contact discovery, then pauses again for a final review (Gate 2) before creating the list and adding members.
+Build a CRM list from a plain-language request. Review the scrape plan before collection and the members before list creation.
 
-**Install and configure:** publish to your Cinatra marketplace and install from the Extensions hub. Child agents are resolved at run time — no extra credentials needed beyond a connected workspace. Required input: `intent` (plain-language description). Optional: `seedUrls`, `targetMemberType` (`"contact"` or `"account"`, default `"contact"`), `listName`. Passing `"mixed"` as `targetMemberType` returns an error envelope immediately.
+**Install and configure:** Publish to your Cinatra marketplace and install from the Extensions hub. Child agents need no extra credentials beyond a connected workspace. Provide `intent`. Optional inputs are `seedUrls`, `listName` and `targetMemberType` (`"contact"` by default or `"account"`). `"mixed"` returns an error.
 
-**Usage example:** set `intent` to `"Series A AI startups in Europe — get founder contacts"`. At Gate 1 review the plan, seeds and schema; revise with a note. At Gate 2 review the member list; on approval the agent creates the list and tries to add each member. Outputs: `listId`, `memberCount`, `accountsCreated`, `contactsCreated`, `failures[]`, `summary`.
+**Usage example:** Set `intent` to `"Find founders of European Series A AI startups"`. At Gate 1, edit seed pages (one address per line), scrape schema (one JSON object with unique keys) and instructions. Invalid schemas reopen the proposal with an explanation. Approve to collect. At Gate 2, review members and edit the list name before approving.
 
-**Development:** run `node extension-kind-gate.mjs --package-root .` to validate the manifest and README. Orchestration logic: the declared `@cinatra-ai/list-curation-skill`; flow definition: `cinatra/oas.json`.
+Clearing a field keeps the proposed value, so you cannot clear instructions. Proposals or member lists over 2000 characters appear truncated and cannot be approved. The only option is to revise with a note requesting a shorter proposal or fewer members.
 
-**Troubleshooting:** per-row errors go to `failures[]`; the run goes on. A reject ends the run and creates no list; a revise reruns `propose` at Gate 1, `collect` at Gate 2. `stage: "crm-list-create"` means list creation failed; `listId` is empty.
+The run returns `listId`, `memberCount`, `accountsCreated`, `contactsCreated`, `failures[]`, `summary`.
+
+**Development:** Run `node extension-kind-gate.mjs --package-root .` to validate the manifest and README. `@cinatra-ai/list-curation-skill` orchestrates the flow in `cinatra/oas.json`.
+
+**Troubleshooting:** Rejection ends the run without a list. Revision reruns `propose` at Gate 1 or `collect` at Gate 2. `stage: "crm-list-create"` means creation failed and `listId` is empty.
 
 ## Works with
 
@@ -24,4 +28,4 @@ Turn a natural-language ask like "Y Combinator W24 batch — get founder contact
 - Run contact discovery per account when `targetMemberType` is `"contact"`
 - Present the assembled member list for operator approval at Gate 2 before list creation and member adds
 - Create a typed CRM list (`"account"` or `"contact"`) and try to add each approved member
-- Surface per-row failures in the response envelope; the run goes on
+- Surface per-row failures in the response and continue

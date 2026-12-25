@@ -46,10 +46,8 @@
 //     object's own properties, never among the ones every JavaScript object
 //     inherits (toString, constructor).
 //
-// The same scenarios were run through the pinned runtime (wayflowcore 26.1.2)
-// with a stub bridge; the steps and the closing text matched these
-// expectations. The scenarios named "form: ..." (the reviews as forms,
-// cinatra#5851) came later and were followed by this trace only. The trace has no regex step: the flow has none.
+// The original scenarios were checked against wayflowcore 26.1.2 with a stub bridge.
+// The editable form scenarios target this trace.
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -784,8 +782,7 @@ function BASE_PROGRAM(snapshot) {
 //   - seed pages are a list with at least one address that is not blank (SEEDLIST_DEF);
 //   - a scrape schema is one JSON object;
 //   - members are a list of records (MEMBERLIST_DEF).
-// The reviews show the proposal as read-only facts: an approve takes it exactly as shown, so the person writes no
-// seed page, schema or list name the parse steps would have to read (the retired screens' answers still can).
+// Compare submitted text with the normalized display before replacing raw proposal values.
 // The values that collect and create receive are computed once (SEEDSVALUE_DEF, SCHEMAVALUE_DEF, NAMEVALUE_DEF), and
 // an approve whose values do not pass these checks is "invalid".
 // Written with jq's own \u escapes, so the program text holds no invisible character.
@@ -799,21 +796,21 @@ const NONBLANK_DEF = String.raw`def nonblank: type == "string" and (test("\\A" +
 const SEEDLIST_DEF = 'def seedlist: type == "array" and length > 0 and all(.[]; nonblank); ';
 const PARSED_DEF = 'def parsed: if type == "string" then (strict | if length == 1 then .[0] else null end) else null end; ';
 const GIVEN_DEF = 'def given: (.answer | parsed) | if type == "object" and keys_unsorted == ["text", "attachments"] then (.text | parsed) else . end; ';
-const SEEDSVALUE_DEF =
-  'def seedsvalue: given as $g | if ($g | type) == "object" and ($g | has("seedUrls")) and ($g.seedUrls | seedlist) then $g.seedUrls ' +
-  "else .shown.seedUrls end; ";
-const SCHEMAVALUE_DEF =
-  'def schemavalue: given as $g | if ($g | type) == "object" and ($g | has("outputSchema")) and ($g.outputSchema | type == "object" and ' +
-  '(($g | keys_unsorted) != ["type", "instructions", "outputSchema", "seedUrls", "snapshotAt"] or $g.type != "scrape-schema" or . != {"type": "object", "properties": {}})) ' +
-  "then $g.outputSchema else .shown.outputSchema end; ";
+const ONELINE_DEF = "def oneline: explode | map(if . < 32 or (. >= 127 and . <= 159) or . == 8232 or . == 8233 then 32 else . end) | implode; ";
+const ASTEXT_DEF =
+  'def astext: (if type == "string" then gsub("\\r\\n"; "\\n") else "" end) | explode | ' +
+  "map(if . == 13 or . == 11 or . == 12 or . == 133 or . == 8232 or . == 8233 then 10 elif (. < 32 and . != 10) or (. >= 127 and . <= 159) then 32 else . end) | implode; ";
+const SEEDSVALUE_DEF = String.raw`def seedsvalue: given as $g | if ($g | type) == "object" and ($g.seedUrlsText | nonblank) and $g.seedUrlsText != (.shown.seedUrls | if seedlist then map(oneline) | join("\n") else "" end) then ($g.seedUrlsText | split("\n") | map(gsub("\\A" + ws + "+|" + ws + "+\\z"; "") | select(nonblank))) else .shown.seedUrls end; `;
+const SCHEMAVALUE_DEF = 'def schemavalue: given as $g | if ($g | type) == "object" and ($g | has("outputSchemaText")) and $g.outputSchemaText != (.shown.outputSchema | tojson | oneline) then (try ($g.outputSchemaText | parsed) catch null) else .shown.outputSchema end; ';
+const SCHEMA_ERROR = "The submitted scrape schema must be one valid JSON object with no duplicate keys.";
 const MEMBERLIST_DEF = 'def memberlist: type == "array" and all(.[]; type == "object"); ';
 const NAMEVALUE_DEF =
   'def namevalue: given as $g | if ($g | type) == "object" and ($g | has("listName")) and ($g.listName | nonblank) then $g.listName else .shown.listName end; ';
 const NAMEBLANK_DEF =
   'def nameblank: given as $g | ($g | type) == "object" and ($g.listName | type) == "string" and ($g.listName | nonblank | not) and ' +
   '((($g | keys_unsorted) == ["type", "listName", "memberRefs", "memberCount", "snapshotAt"] and $g.type == "final-list") | not); ';
-const PLAN_DEFS =
-  STRICT_DEF + PARSED_DEF + GIVEN_DEF + WS_DEF + NONBLANK_DEF + SEEDLIST_DEF + SEEDSVALUE_DEF + SCHEMAVALUE_DEF;
+const FIELD_DEFS = STRICT_DEF + PARSED_DEF + GIVEN_DEF + WS_DEF + NONBLANK_DEF;
+const PLAN_DEFS = FIELD_DEFS + SEEDLIST_DEF + ONELINE_DEF + SEEDSVALUE_DEF + SCHEMAVALUE_DEF;
 const LIST_DEFS = STRICT_DEF + PARSED_DEF + GIVEN_DEF + WS_DEF + NONBLANK_DEF + MEMBERLIST_DEF + NAMEVALUE_DEF + NAMEBLANK_DEF;
 
 // The twins of the shared checks.
@@ -821,21 +818,21 @@ const WS_CHARS = "\t\n\u000b\f\r \u0085   -     　﻿";
 const isNonBlank = (v) => typeof v === "string" && !new RegExp(`^[${WS_CHARS}]*$`).test(v);
 const isSeedList = (v) => Array.isArray(v) && v.length > 0 && v.every(isNonBlank);
 const isMemberList = (v) => Array.isArray(v) && v.every(isObject);
-/** The seed pages collect runs with: a retired screen's own list, else the pages shown. */
 const seedsValue = (g, shown) => {
-  if (isObject(g) && Object.hasOwn(g, "seedUrls") && isSeedList(g.seedUrls)) return g.seedUrls;
-  return shown?.seedUrls ?? null;
+  const raw = shown?.seedUrls ?? null;
+  if (!isNonBlank(g?.seedUrlsText) || (isSeedList(raw) && g.seedUrlsText === raw.map(oneLine).join("\n"))) return raw;
+  const trim = new RegExp(`^[${WS_CHARS}]+|[${WS_CHARS}]+$`, "g");
+  return g.seedUrlsText.split("\n").map((line) => line.replace(trim, "")).filter(isNonBlank);
 };
-/** The scrape schema collect runs with: a retired screen's own object (the host's empty snapshot aside), else the schema shown. */
 const schemaValue = (g, shown) => {
-  const v = g?.outputSchema;
-  if (isObject(g) && Object.hasOwn(g, "outputSchema") && isObject(v)) {
-    const placeholder =
-      sameList(Object.keys(v).sort(), ["properties", "type"]) && v.type === "object" && isObject(v.properties) && Object.keys(v.properties).length === 0;
-    const snapshot = sameList(Object.keys(g), SNAPSHOTS.schema_decision_parse.keys) && g.type === SNAPSHOTS.schema_decision_parse.type;
-    if (!(snapshot && placeholder)) return v;
+  const raw = shown?.outputSchema ?? null;
+  if (!isObject(g) || !Object.hasOwn(g, "outputSchemaText") || g.outputSchemaText === oneLine(JSON.stringify(raw))) return raw;
+  if (typeof g.outputSchemaText !== "string") return null;
+  try {
+    return strictParse(g.outputSchemaText)[0] ?? null;
+  } catch {
+    return null;
   }
-  return shown?.outputSchema ?? null;
 };
 /** The list name create writes: the answer's own name when it is not blank, else the name shown. */
 const nameValue = (g, shown) => (isObject(g) && isNonBlank(g.listName) ? g.listName : shown?.listName ?? null);
@@ -852,7 +849,7 @@ const nameBlank = (g) =>
 const VALUES = {
   schema_decision_parse: {
     seedUrls: {
-      program: PLAN_DEFS + 'seedsvalue | if type == "array" then . else null end',
+      program: FIELD_DEFS + SEEDLIST_DEF + ONELINE_DEF + SEEDSVALUE_DEF + 'seedsvalue | if type == "array" then . else null end',
       default: [],
       twin: (g, shown) => {
         const v = seedsValue(g, shown);
@@ -860,7 +857,7 @@ const VALUES = {
       },
     },
     outputSchema: {
-      program: PLAN_DEFS + 'schemavalue | if type == "object" then . else null end',
+      program: FIELD_DEFS + ONELINE_DEF + SCHEMAVALUE_DEF + 'schemavalue | if type == "object" then . else null end',
       default: {},
       twin: (g, shown) => {
         const v = schemaValue(g, shown);
@@ -868,14 +865,19 @@ const VALUES = {
       },
     },
     instructions: {
-      program:
-        STRICT_DEF + PARSED_DEF + GIVEN_DEF + WS_DEF + NONBLANK_DEF +
-        'given as $g | if ($g | type) == "object" and ($g.instructions | nonblank) then $g.instructions ' +
-        'else (.shown.instructions | if type == "string" then . else "" end) end',
+      program: FIELD_DEFS + ASTEXT_DEF +
+        'given as $g | if ($g | type) == "object" and ($g.instructionsText | nonblank) and $g.instructionsText != (.shown.instructions | astext) then $g.instructionsText else (.shown.instructions | if type == "string" then . else "" end) end',
       default: "",
-      // A retired screen's own instructions, else the instructions the review showed.
-      twin: (g, shown) =>
-        isObject(g) && isNonBlank(g.instructions) ? g.instructions : typeof shown?.instructions === "string" ? shown.instructions : "",
+      twin: (g, shown) => {
+        const raw = typeof shown?.instructions === "string" ? shown.instructions : "";
+        return isNonBlank(g?.instructionsText) && g.instructionsText !== planText(raw) ? g.instructionsText : raw;
+      },
+    },
+    schemaError: {
+      program: FIELD_DEFS + ONELINE_DEF + SCHEMAVALUE_DEF +
+        `given as $g | if ($g | type) == "object" and ($g | has("outputSchemaText")) and $g.decision == "approve" and (schemavalue | type) != "object" then "${SCHEMA_ERROR}" else "" end`,
+      default: "",
+      twin: (g, shown) => isObject(g) && Object.hasOwn(g, "outputSchemaText") && g.decision === "approve" && !isObject(schemaValue(g, shown)) ? SCHEMA_ERROR : "",
     },
   },
   list_decision_parse: {
@@ -1079,13 +1081,12 @@ const MEMBER_NAMES = ["name", "fullname", "displayname", "companyname", "account
 const CAPPED_DEF = String.raw`def capped: . as $lines | (reduce range(0; $lines | length) as $i ({out: [], n: 0, more: 0}; if .more == 0 and (.n + ($lines[$i] | length) + 1) <= 1900 then .out += [$lines[$i]] | .n += (($lines[$i] | length) + 1) else .more += 1 end)) | (.out | join("\n")) + (if .more > 0 then "\n… and \(.more) more" else "" end); `;
 // One value per line: every Unicode line break (U+2028 and U+2029 among them) and every other control character
 // inside a value becomes a space, so one value can never show as two lines.
-const ONELINE_DEF = "def oneline: explode | map(if . < 32 or (. >= 127 and . <= 159) or . == 8232 or . == 8233 then 32 else . end) | implode; ";
 const NAMES_DEF = `def names: ${JSON.stringify(MEMBER_NAMES).replaceAll(",", ", ")}; `;
-const SEEDS_SENTENCE = "The proposed seed pages could not be read, so the plan cannot be approved. Send it back for revision with a note, or reject the run.";
-const SCHEMA_SENTENCE = "The proposed scrape schema could not be read, so the plan cannot be approved. Send it back for revision with a note, or reject the run.";
+const SEEDS_SENTENCE = "The proposed seed pages could not be read. Enter at least one address before approving.";
+const SCHEMA_SENTENCE = "The proposed scrape schema could not be read. Enter one JSON object before approving.";
 const MEMBERS_SENTENCE = "The members could not be read, so this list cannot be created. Send it back for revision with a note, or reject the run.";
 const NO_NAME_SENTENCE =
-  "No list name was given and none was proposed, so this list cannot be created. Send it back for revision with a note asking for a name, or reject the run.";
+  "Enter a list name before approving.";
 const oneLine = (s) => mapCodes(s, (n) => !(n < 32 || (n >= 127 && n <= 159) || n === 0x2028 || n === 0x2029));
 /** The plan as one text: every Unicode line break is a line break, any other control character a space. */
 const planText = (s) =>
@@ -1103,15 +1104,14 @@ const cut2000 = (s) => {
 
 // A field shows at most 2000 characters. A value that an approve acts on is never approved cut (cinatra#5851): the
 // review then shows it cut, says so, and its parse step refuses an approve (the `cut` output is "yes").
-const ASTEXT_DEF =
-  'def astext: (if type == "string" then gsub("\\r\\n"; "\\n") else "" end) | explode | ' +
-  "map(if . == 13 or . == 11 or . == 12 or . == 133 or . == 8232 or . == 8233 then 10 elif (. < 32 and . != 10) or (. >= 127 and . <= 159) then 32 else . end) | implode; ";
 const FITS_DEF = "def fits: (map(length + 1) | add // 0) <= 1900; ";
 const PLAN_CUT_DEF =
   'def cut: (.seedUrls | seedlist and (map(oneline) | fits | not)) or (.outputSchema | type == "object" and (tojson | oneline | length) > 2000) or ' +
   "(.instructions | astext | length > 2000); ";
 const MEMBERLABEL_DEF = String.raw`def memberlabel($i): . as $r | ([names[] as $n | ($r | to_entries[] | select((.key | ascii_downcase | gsub("[ _-]"; "")) == $n and (.value | nonblank)) | .value)] | .[0]) // "Member \($i + 1)"; `;
-const LIST_CUT_DEF = "def cut: .candidateMembers | memberlist and ([range(0; length) as $i | .[$i] | memberlabel($i) | oneline] | fits | not); ";
+const NAME_CUT_SENTENCE = "The list name is too long to show in full. A shorter proposal is needed before approval.";
+const NAME_DEF = 'def displayname: (if (.listName | nonblank) then .listName elif (.proposedName | nonblank) then .proposedName else "" end) | oneline; def namecut: (displayname | length) > 2000; ';
+const LIST_CUT_DEF = NAME_DEF + "def cut: .candidateMembers | memberlist and ([range(0; length) as $i | .[$i] | memberlabel($i) | oneline] | fits | not); ";
 const PLAN_CUT_SENTENCE =
   "The proposal is too long to show here in full, so the plan cannot be approved. Send it back for revision with a note asking for fewer seed pages, a shorter scrape schema or shorter instructions, or reject the run.";
 const MEMBERS_CUT_SENTENCE =
@@ -1130,6 +1130,8 @@ const memberLabel = (r, i) => {
   }
   return `Member ${i + 1}`;
 };
+const displayName = (x) => oneLine(isNonBlank(x.listName) ? x.listName : isNonBlank(x.proposedName) ? x.proposedName : "");
+const nameCut = (x) => codePoints(displayName(x)).length > 2000;
 const listCut = (x) => isMemberList(x.candidateMembers) && !fits(x.candidateMembers.map((r, i) => oneLine(memberLabel(r, i))));
 
 const TEXT_STEPS = {
@@ -1155,7 +1157,7 @@ const TEXT_STEPS = {
       program: ONELINE_DEF + '.outputSchema | if type == "object" then (tojson | oneline | if length > 2000 then .[0:1999] + "…" else . end) else "" end',
       twin: (x) => (isObject(x.outputSchema) ? cut2000(oneLine(JSON.stringify(x.outputSchema))) : ""),
     },
-    // The instructions for the scrape, written as the plan is (an approve hands exactly them to collect).
+    // The proposed instructions use the same display formatting as the plan.
     instructionsText: {
       default: "",
       program: ASTEXT_DEF + '.instructions | astext | if length > 2000 then .[0:1999] + "…" else . end',
@@ -1182,15 +1184,15 @@ const TEXT_STEPS = {
         ].join(" "),
     },
   },
-  // The list review's facts: the collection as collect gave it, and the name create writes.
+  // The collection and the initial list name.
   list_texts: {
-    // The run's own listName input when it is given, else the name propose proposed.
+    // The run's own listName input when it is given, else the name collect proposed.
     listName: {
       default: "",
       program:
         WS_DEF + NONBLANK_DEF + ONELINE_DEF +
-        '(if (.listName | nonblank) then .listName elif (.proposedName | nonblank) then .proposedName else "" end) | oneline',
-      twin: (x) => oneLine(isNonBlank(x.listName) ? x.listName : isNonBlank(x.proposedName) ? x.proposedName : ""),
+        '(if (.listName | nonblank) then .listName elif (.proposedName | nonblank) then .proposedName else "" end) | oneline | if length > 2000 then .[0:1999] + "…" else . end',
+      twin: (x) => cut2000(displayName(x)),
     },
     // Why the list cannot be created: the same checks as the parse step's, of the list it would create.
     problem: {
@@ -1198,20 +1200,20 @@ const TEXT_STEPS = {
       program:
         WS_DEF + NONBLANK_DEF + MEMBERLIST_DEF + ONELINE_DEF + NAMES_DEF + MEMBERLABEL_DEF + FITS_DEF + LIST_CUT_DEF +
         `[if (.candidateMembers | memberlist) then empty else "${MEMBERS_SENTENCE}" end, ` +
-        `if (.listName | nonblank) or (.proposedName | nonblank) then empty else "${NO_NAME_SENTENCE}" end, ` +
+        `if namecut then "${NAME_CUT_SENTENCE}" elif (displayname | nonblank) then empty else "${NO_NAME_SENTENCE}" end, ` +
         `if cut then "${MEMBERS_CUT_SENTENCE}" else empty end] | join(" ")`,
       twin: (x) =>
         [
           ...(isMemberList(x.candidateMembers) ? [] : [MEMBERS_SENTENCE]),
-          ...(isNonBlank(x.listName) || isNonBlank(x.proposedName) ? [] : [NO_NAME_SENTENCE]),
+          ...(nameCut(x) ? [NAME_CUT_SENTENCE] : isNonBlank(displayName(x)) ? [] : [NO_NAME_SENTENCE]),
           ...(listCut(x) ? [MEMBERS_CUT_SENTENCE] : []),
         ].join(" "),
     },
     // "yes" when not every member fits on the review: an approve would add a member the person did not see.
     cut: {
       default: "",
-      program: WS_DEF + NONBLANK_DEF + MEMBERLIST_DEF + ONELINE_DEF + NAMES_DEF + MEMBERLABEL_DEF + FITS_DEF + LIST_CUT_DEF + 'if cut then "yes" else "" end',
-      twin: (x) => (listCut(x) ? "yes" : ""),
+      program: WS_DEF + NONBLANK_DEF + MEMBERLIST_DEF + ONELINE_DEF + NAMES_DEF + MEMBERLABEL_DEF + FITS_DEF + LIST_CUT_DEF + 'if cut or namecut then "yes" else "" end',
+      twin: (x) => (listCut(x) || nameCut(x) ? "yes" : ""),
     },
     membersText: {
       default: "The members could not be read.",
@@ -1477,10 +1479,10 @@ describe("the answers at the reviews drive the run", () => {
   }
 });
 
-describe("the reviews show the proposal and the collection as read-only facts (cinatra#5851)", () => {
+describe("the reviews show and accept edits to the proposed values", () => {
   const approve = '{"decision":"approve","note":""}';
 
-  it("shows the proposal as the plan review's facts, with no sentence when it can be read", () => {
+  it("shows the proposal in the plan review, with no sentence when it can be read", () => {
     const proposal = {
       seedUrls: ["https://example.test/z", "https://example.test/y"],
       outputSchema: { type: "object", title: "z" },
@@ -1491,6 +1493,7 @@ describe("the reviews show the proposal and the collection as read-only facts (c
     const result = runFlow([], oas, { ...CANNED, propose: proposal });
     expect(result.pausedAt).toBe("schema_gate");
     expect(result.pauses[0].inputs).toEqual({
+      schemaError: "",
       seedUrlsText: "https://example.test/z\nhttps://example.test/y",
       outputSchemaText: '{"type":"object","title":"z"}',
       instructionsText: "Wait for the page\nto render",
@@ -1499,15 +1502,35 @@ describe("the reviews show the proposal and the collection as read-only facts (c
     });
   });
 
-  it("takes the proposal exactly as shown on an approve; a text in the answer edits nothing", () => {
-    // What a person could write in the replaced form: seed pages and a schema as texts. The form no longer asks for
-    // them, and an answer that still carries them changes nothing. (The retired screens' own keys, such as seedUrls,
-    // outputSchema and instructions, keep their meaning.)
-    const written = JSON.stringify({ seedUrlsText: "https://example.test/other", outputSchemaText: '{"x":1}', decision: "approve" });
-    const result = runFlow([written, approve], oas);
-    const collect = result.calls.find((c) => c.step === "collect");
-    expect(collect.inputs).toMatchObject({ seedUrls: ["https://example.test/a"], outputSchema: { type: "object" }, instructions: "" });
-    expect(result.calls.find((c) => c.step === "create").inputs.listName).toBe("CTOs");
+  it("preserves raw values when fields are submitted unchanged or cleared and omitted", () => {
+    const propose = { ...CANNED.propose, seedUrls: [" a\rb "], instructions: "a\r\nb", outputSchema: { title: "a\u0085b" } };
+    const canned = { ...CANNED, propose };
+    const { seedUrlsText, outputSchemaText, instructionsText } = runFlow([], oas, canned).pauses[0].inputs;
+    for (const fields of [{ seedUrlsText, outputSchemaText, instructionsText }, {}, { seedUrls: ["old"], outputSchema: {}, instructions: "old" }]) {
+      const result = runFlow([JSON.stringify({ decision: "approve", ...fields })], oas, canned);
+      const { seedUrls, outputSchema, instructions } = propose;
+      expect(result.calls[1].inputs).toMatchObject({ seedUrls, outputSchema, instructions });
+    }
+  });
+
+  it.each(["broken", "[]", "null", '{"a":{"x":1,"x":2}}'])("refuses schema %s and explains the retry", (outputSchemaText) => {
+    const answer = JSON.stringify({ decision: "approve", outputSchemaText });
+    const result = runFlow([answer], oas);
+    expect(result.calls.map((c) => c.step)).toEqual(["propose"]);
+    expect(result.pauses.map((p) => p.step)).toEqual(["schema_gate", "schema_gate"]);
+    expect(result.pauses[1].inputs.schemaError).toMatch(/valid JSON object.*duplicate keys/);
+  });
+
+  it("does not carry a schema error into a new proposal after revision", () => {
+    const result = runFlow(['{"decision":"revise","outputSchemaText":"bad"}'], oas);
+    expect(result.pauses[1].inputs.schemaError).toBe("");
+  });
+
+  it("refuses a truncated list name even if the answer gives another name", () => {
+    const result = runFlow([approve, '{"decision":"approve","listName":"Short"}'], oas, CANNED, { ...START_INPUTS, listName: "x".repeat(2001) });
+    expect(result.pauses[1].inputs.listName).toHaveLength(2000);
+    expect(result.pauses[2].inputs.problem).toBe(NAME_CUT_SENTENCE);
+    expect(result.calls.map((c) => c.step)).toEqual(["propose", "collect"]);
   });
 
   it("hands the note back to propose on a revise, and shows the new proposal", () => {
@@ -1521,6 +1544,7 @@ describe("the reviews show the proposal and the collection as read-only facts (c
     const unreadable = { seedUrls: [" ", 5], outputSchema: "not an object", plan: 7, listName: "", instructions: 3 };
     const first = runFlow([approve], oas, { ...CANNED, propose: unreadable });
     expect(first.pauses[0].inputs).toEqual({
+      schemaError: "",
       seedUrlsText: "",
       outputSchemaText: "",
       instructionsText: "",
@@ -1535,7 +1559,7 @@ describe("the reviews show the proposal and the collection as read-only facts (c
     expect(runFlow(['{"decision":"reject"}'], oas, { ...CANNED, propose: unreadable }).messages.map((m) => m.id)).toEqual(["schema_declined"]);
   });
 
-  it("shows the list name as a fact: the run's own name when given, else the proposed one, and creates exactly that", () => {
+  it("prefills the list name with the run's own name when given, else the proposed one, and creates exactly that", () => {
     const named = runFlow([approve, approve], oas);
     expect(named.pauses[1].inputs.listName).toBe("CTOs");
     expect(named.calls.find((c) => c.step === "create").inputs.listName).toBe("CTOs");
@@ -1547,6 +1571,8 @@ describe("the reviews show the proposal and the collection as read-only facts (c
   it("refuses an approve of a list with no name, says why, and takes a revise or a reject", () => {
     const noName = { ...CANNED, propose: { ...CANNED.propose, listName: " " }, collect: { ...CANNED.collect, listName: " " } };
     const start = { ...START_INPUTS, listName: "" };
+    const named = runFlow([approve, '{"decision":"approve","listName":"Typed"}'], oas, noName, start);
+    expect(named.calls[2].inputs.listName).toBe("Typed");
     const result = runFlow([approve, approve], oas, noName, start);
     expect(result.pauses.map((p) => p.step)).toEqual(["schema_gate", "list_gate", "list_gate"]);
     expect(result.pauses[1].inputs).toMatchObject({ listName: "", problem: NO_NAME_SENTENCE });
@@ -1620,17 +1646,15 @@ describe("the reviews show the proposal and the collection as read-only facts (c
     expect(rejected.messages.map((m) => m.id)).toEqual(["list_declined"]);
   });
 
-  // The four cases the third review of the replaced pull request found, now impossible: nothing the person writes is
-  // carried through a retry, so no value can be restored, cleared or lost on the way.
-  describe("what can no longer happen", () => {
-    it("a retry cannot restore an original value: an asked-again review shows the same facts, and a written schema is not taken", () => {
+  describe("review retries and display formatting", () => {
+    it("accepts a replacement for an unreadable schema on retry", () => {
       const unreadable = { ...CANNED.propose, outputSchema: "x" };
       const result = runFlow([approve, JSON.stringify({ outputSchemaText: '{"type":"object"}', decision: "approve" })], oas, { ...CANNED, propose: unreadable });
-      expect(result.pauses.map((p) => p.step)).toEqual(["schema_gate", "schema_gate", "schema_gate"]);
-      expect(result.calls.map((c) => c.step)).toEqual(["propose"]);
+      expect(result.pauses.map((p) => p.step)).toEqual(["schema_gate", "schema_gate", "list_gate"]);
+      expect(result.calls[1].inputs.outputSchema).toEqual({ type: "object" });
     });
 
-    it("a cleared list name cannot come back: the name is a fact, and an answer's blank name is refused, never replaced", () => {
+    it("still refuses an explicitly blank name in a non-form answer", () => {
       const cleared = runFlow([approve, '{"decision":"approve","listName":""}', approve], oas);
       expect(cleared.pauses.map((p) => p.step)).toEqual(["schema_gate", "list_gate", "list_gate"]);
       expect(cleared.pauses[2].inputs.listName).toBe("CTOs");
@@ -2052,7 +2076,7 @@ describe("the step trace reads the parse step the way the runtime does", () => {
   it("leaves an output that its program does not give to the output's default", () => {
     const text = '{"answer": "{}", "shown": {} }';
     expect(parseLikeTheStep(node, text)).toEqual({ verdict: "unknown", listName: "" });
-    expect(parseLikeTheStep(refs.schema_decision_parse, text)).toEqual({ verdict: "unknown", seedUrls: [], outputSchema: {}, instructions: "" });
+    expect(parseLikeTheStep(refs.schema_decision_parse, text)).toEqual({ verdict: "unknown", seedUrls: [], outputSchema: {}, instructions: "", schemaError: "" });
   });
 
   it("does not read the verdict from a text without the values shown", () => {
