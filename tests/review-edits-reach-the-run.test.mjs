@@ -1,15 +1,4 @@
-// An edit made at a review reaches the step that uses it (issue 70).
-//
-// The measured defect: the scrape-plan review lets the person edit the
-// instructions, the output schema and the seed URLs, and the list review lets
-// the person edit the list name. The answer carried the edits, but `collect`
-// took its values from `propose` and `create` took the name from `start`, and
-// the parse steps returned only the verdict. So an edit changed nothing, and
-// nothing said so.
-//
-// tests/gate-answers-drive-the-run.test.mjs drives the edited approves through
-// the flow (the fixture's "edits:" scenarios name the values that `collect` and
-// `create` receive). These tests hold the shape that those runs rest on.
+// Only the values shown at a review may reach the next step.
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -55,7 +44,7 @@ const WIRED = [
   { parse: "list_decision_parse", step: "create", inputs: ["listName"], fallback: { listName: "" } },
 ];
 
-describe("the step behind a review takes its values from the answer", () => {
+describe("the step behind a review takes its values through the review parser", () => {
   for (const { parse, step, inputs } of WIRED) {
     for (const input of inputs) {
       it(`${step}.${input} has the one source ${parse}.${input}`, () => {
@@ -87,32 +76,60 @@ describe("the parse step gives a value for every output on a text it reads", () 
   for (const { parse, inputs, fallback } of WIRED) {
     it(`${parse} declares ${inputs.join(", ")} beside the verdict, each with a default`, () => {
       const node = refs[parse];
-      expect(Object.keys(node.output_values)).toEqual(["verdict", ...inputs]);
-      expect(node.outputs.map((o) => o.title)).toEqual(["verdict", ...inputs]);
+      expect(Object.keys(node.output_values)).toEqual(["verdict", ...inputs, "problem"]);
+      expect(node.outputs.map((o) => o.title)).toEqual(["verdict", ...inputs, "problem"]);
+      expect(node.outputs.find((o) => o.title === "problem").default).toBe("");
       for (const input of inputs) {
         expect(node.outputs.find((o) => o.title === input).default).toEqual(fallback[input]);
       }
     });
   }
 
-  it("hands the wrap step the same values that the review showed", () => {
-    for (const field of ["seedUrls", "outputSchema"]) {
-      expect(sourcesOf("schema_answer_wrap", field)).toEqual([`propose.${field}`]);
-      // The review shows them as the texts schema_texts writes from the same proposal.
-      expect(sourcesOf("schema_texts_wrap", field)).toEqual([`propose.${field}`]);
-      expect(sourcesOf("schema_gate", `${field}Text`)).toEqual([`schema_texts.${field}Text`]);
+  for (const { parse, inputs } of WIRED) {
+    it(`${parse} builds every handed-on value from shown alone`, () => {
+      const expected = {
+        seedUrls: "(.seedUrls | if seedlist then . else [] end)",
+        outputSchema: '(.outputSchema | if type == "object" then . else {} end)',
+        instructions: '(.instructions | if type == "string" then . else "" end)',
+        listName: '(.listName | if type == "string" then . else "" end)',
+      };
+      const values = inputs.map((field) => `${field}: ${expected[field]}`).join(", ");
+      for (const field of inputs) {
+        const program = refs[parse].output_values[field];
+        expect(program).toContain(`as $v | .shown | {${values}, problem: `);
+        expect(program.slice(program.indexOf(", problem: "))).toMatch(
+          /^, problem: problem\} \| \.verdict = \(if \$v == "approve" and \.problem != "" then "invalid" else \$v end\); effective \| \.\w+$/,
+        );
+      }
+    });
+
+    it(`${parse} reads every field from the same effective record as the verdict`, () => {
+      const programs = refs[parse].output_values;
+      const definition = programs.verdict.replace(/effective \| \.verdict$/, "");
+      expect(definition.match(/def effective:/g)).toHaveLength(1);
+      for (const field of ["verdict", ...inputs, "problem"]) {
+        expect(programs[field]).toBe(definition + "effective | ." + field);
+      }
+    });
+  }
+
+  it("routes each proposal value only through the review's cleaning step", () => {
+    for (const field of ["plan", "seedUrls", "outputSchema", "instructions"]) {
+      const destinations = edges
+        .filter((e) => e.source_node.$component_ref === "propose" && e.source_output === field)
+        .map((e) => `${e.destination_node.$component_ref}.${e.destination_input}`);
+      expect(destinations).toEqual([`schema_texts_wrap.${field}`]);
     }
-    // The instructions propose gives are shown as a fact and handed to the parse step, which hands exactly them to
-    // collect on an approve (cinatra#5851).
-    expect(sourcesOf("schema_texts_wrap", "instructions")).toEqual(["propose.instructions"]);
-    expect(sourcesOf("schema_gate", "instructionsText")).toEqual(["schema_texts.instructionsText"]);
-    expect(sourcesOf("schema_answer_wrap", "instructions")).toEqual(["propose.instructions"]);
-    // Whether each review could show its values in full reaches its parse step, which refuses an approve otherwise.
-    expect(sourcesOf("schema_answer_wrap", "cut")).toEqual(["schema_texts.cut"]);
+  });
+
+  it("hands the wrap step the same values that the review showed", () => {
+    for (const field of ["plan", "seedUrls", "outputSchema", "instructions"]) {
+      expect(sourcesOf("schema_texts_wrap", field)).toEqual([`propose.${field}`]);
+      const fact = field === "plan" ? field : `${field}Text`;
+      expect(sourcesOf("schema_gate", fact)).toEqual([`schema_texts.${fact}`]);
+    }
+    expect(sourcesOf("schema_answer_wrap", "shown")).toEqual(["schema_texts.shown"]);
     expect(sourcesOf("list_answer_wrap", "cut")).toEqual(["list_texts.cut"]);
-    // The list name is the run's own listName input when given, else the name collect proposed from propose's and
-    // the revise note; the review shows it and the parse step falls back to it, so create writes exactly the name
-    // shown (cinatra#5851).
     expect(sourcesOf("list_texts_wrap", "listName")).toEqual(["start.listName"]);
     expect(sourcesOf("list_texts_wrap", "proposedName")).toEqual(["collect.listName"]);
     expect(sourcesOf("collect", "proposedName")).toEqual(["propose.listName"]);

@@ -100,7 +100,7 @@ const GATES = [
     guarded: "collect",
     proposer: "propose",
     // The proposal as shown, and whether the review could show it in full (an approve of a cut review is refused).
-    shown: ["seedUrls", "outputSchema", "instructions", "cut"],
+    shown: ["shown"],
     values: ["seedUrls", "outputSchema", "instructions"],
     // An approval of a proposal that cannot be read asks the same review again (cinatra#5851).
     askedAgain: "schema_gate",
@@ -207,8 +207,8 @@ describe("the decision step reads the parsed answer", () => {
     for (const gate of GATES) {
       const { wrap } = branchOf(review(gate.suffix).id);
       expect(wrap.inputs.map((i) => i.title)).toEqual(["answer", ...gate.shown]);
-      const shown = gate.shown.map((name) => `"${name}": ${written(name)}`).join(", ");
-      expect(wrap.template).toBe(`{"answer": ${written("answer")}, "shown": {${shown} } }`);
+      const shown = gate.shown[0] === "shown" ? written("shown") : `{${gate.shown.map((name) => `"${name}": ${written(name)}`).join(", ")} }`;
+      expect(wrap.template).toBe(`{"answer": ${written("answer")}, "shown": ${shown} }`);
     }
   });
 
@@ -217,8 +217,11 @@ describe("the decision step reads the parsed answer", () => {
       const { parser, reader } = branchOf(review(gate.suffix).id);
       expect(reader.component_type).toBe("PluginTemplateNode");
       expect(reader.inputs.map((i) => [i.title, i.default])).toEqual([["verdict", ""]]);
-      expect(Object.keys(parser.output_values)).toEqual(["verdict", ...gate.values]);
+      expect(Object.keys(parser.output_values)).toEqual(["verdict", ...gate.values, "problem"]);
       expect(parser.outputs[0]).toEqual({ title: "verdict", type: "string", default: "" });
+      expect(parser.outputs.at(-1)).toEqual({ title: "problem", type: "string", default: "" });
+      expect(data.filter((e) => e.source_node.$component_ref === parser.id && e.source_output === "problem")
+        .map((e) => [e.destination_node.$component_ref, e.destination_input])).toEqual([[gate.askedAgain, "problem"]]);
       expect(data.filter((e) => e.destination_node.$component_ref === parser.id).map((e) => e.destination_input)).toEqual(["text"]);
       expect(data.filter((e) => e.destination_node.$component_ref === reader.id).map((e) => e.source_node.$component_ref)).toEqual([parser.id]);
     }
