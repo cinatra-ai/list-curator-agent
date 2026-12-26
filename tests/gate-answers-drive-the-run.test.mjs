@@ -1190,13 +1190,13 @@ const TEXT_STEPS = {
       default: "",
       program:
         WS_DEF + NONBLANK_DEF + MEMBERLIST_DEF + ONELINE_DEF + NAMES_DEF + MEMBERLABEL_DEF + FITS_DEF + LIST_CUT_DEF + NAME_DEF +
-        `if (displayname | units) > 2000 then "${LONG_NAME_SENTENCE}" else [if (.candidateMembers | memberlist) then empty else "${MEMBERS_SENTENCE}" end, ` +
-        `if (displayname | nonblank) then empty else "${NO_NAME_SENTENCE}" end, ` +
-        `if cut then "${MEMBERS_CUT_SENTENCE}" else empty end] | join(" ") end`,
+        `[if (.candidateMembers | memberlist) then empty else "${MEMBERS_SENTENCE}" end, ` +
+        `if (displayname | units) > 2000 then "${LONG_NAME_SENTENCE}" elif (displayname | nonblank) then empty else "${NO_NAME_SENTENCE}" end, ` +
+        `if cut then "${MEMBERS_CUT_SENTENCE}" else empty end] | join(" ")`,
       twin: (x) =>
-        oversized(displayName(x)) ? LONG_NAME_SENTENCE : [
+        [
           ...(isMemberList(x.candidateMembers) ? [] : [MEMBERS_SENTENCE]),
-          ...(isNonBlank(displayName(x)) ? [] : [NO_NAME_SENTENCE]),
+          ...(oversized(displayName(x)) ? [LONG_NAME_SENTENCE] : isNonBlank(displayName(x)) ? [] : [NO_NAME_SENTENCE]),
           ...(listCut(x) ? [MEMBERS_CUT_SENTENCE] : []),
         ].join(" "),
     },
@@ -1588,6 +1588,15 @@ describe("the reviews show and accept edits to the proposed values", () => {
         expect(result.calls[2].inputs.listName).toBe("Short");
       }
     }
+  });
+
+  it.each([
+    ["too many", Array.from({ length: 300 }, () => ({ name: "Member" })), `${LONG_NAME_SENTENCE} ${MEMBERS_CUT_SENTENCE}`],
+    ["unreadable", "not a list", `${MEMBERS_SENTENCE} ${LONG_NAME_SENTENCE}`],
+  ])("explains an oversized name together with %s members", (_, candidateMembers, problem) => {
+    const collect = { ...CANNED.collect, listName: "x".repeat(2001), candidateMembers };
+    const result = runFlow([approve, named("Short")], oas, { ...CANNED, collect });
+    expect(result.pauses.slice(1).map((pause) => pause.inputs.problem)).toEqual([problem, problem]);
   });
 
   it("accepts exactly 2000 UTF-16 units and refuses a longer submission", () => {
