@@ -987,7 +987,7 @@ describe("the reviews show the proposal and the collection in review forms", () 
   for (const prefix of ["a", "🌱"]) {
     it("checks normalized plan text in UTF-16 units starting with " + prefix, () => {
       const fit = (prefix + "\n").padEnd(2000, "x");
-      const proposal = fit.replace("\n", "\r\n");
+      const proposal = fit.replaceAll("\n", "\r\n");
       const accepted = runFlow([approve], oas, plan({ plan: proposal }));
       expect(accepted.pauses[0].inputs).toMatchObject({ plan: fit, problem: "" });
       expect(accepted.calls[1].step).toBe("collect");
