@@ -96,24 +96,19 @@ describe("the parse step gives a value for every output on a text it reads", () 
     });
   }
 
-  it("wraps the proposal and fills the review from the proposal or the last submission", () => {
+  it("wraps exactly the texts shown on the initial review and on retry", () => {
     for (const field of ["seedUrls", "outputSchema", "instructions"]) {
-      expect(sourcesOf("schema_answer_wrap", field)).toEqual([`propose.${field}`]);
-      // The review shows them as the texts schema_texts writes from the same proposal.
       expect(sourcesOf("schema_texts_wrap", field)).toEqual([`propose.${field}`]);
-      expect(sourcesOf("schema_gate", `${field}Text`)).toEqual([`schema_texts.${field}Text`, `schema_decision_parse.${field}Text`]);
+      expect(sourcesOf("schema_answer_wrap", field)).toEqual([]);
+      expect(sourcesOf("schema_answer_wrap", `${field}Text`)).toEqual(sourcesOf("schema_gate", `${field}Text`));
     }
     // Whether each review could show its values in full reaches its parse step, which refuses an approve otherwise.
     expect(sourcesOf("schema_answer_wrap", "cut")).toEqual(["schema_texts.cut"]);
     expect(sourcesOf("list_answer_wrap", "cut")).toEqual(["list_texts.cut"]);
-    // The list name is the run's own listName input when given, else the name collect proposed from propose's and
-    // the revise note; the review shows it and the parse step falls back to it, so create writes exactly the name
-    // shown (cinatra#5851).
     expect(sourcesOf("list_texts_wrap", "listName")).toEqual(["start.listName"]);
     expect(sourcesOf("list_texts_wrap", "proposedName")).toEqual(["collect.listName"]);
     expect(sourcesOf("collect", "proposedName")).toEqual(["propose.listName"]);
-    expect(sourcesOf("list_gate", "listName")).toEqual(["list_texts.listName"]);
-    expect(sourcesOf("list_answer_wrap", "listName")).toEqual(["list_texts.listName"]);
+    expect(sourcesOf("list_answer_wrap", "listName")).toEqual(sourcesOf("list_gate", "listName"));
   });
 });
 
@@ -133,11 +128,8 @@ describe("review form fields", () => {
         expect(field.type).toBe("string");
         expect(field.readOnly).toBeUndefined();
         expect(field["x-required"]).toBeUndefined();
-        expect(sourcesOf(gate, key)).toEqual(
-          gate === "schema_gate"
-            ? [`schema_texts.${key}`, `schema_decision_parse.${key}`]
-            : ["list_texts.listName"],
-        );
+        const prefix = gate === "schema_gate" ? "schema" : "list";
+        expect(sourcesOf(gate, key)).toEqual([`${prefix}_texts.${key}`, `${prefix}_decision_parse.${key}`]);
         if (key === "listName") {
           expect(field["x-multiline"]).toBeUndefined();
           expect(field.description?.length ?? 0).toBeLessThanOrEqual(80);

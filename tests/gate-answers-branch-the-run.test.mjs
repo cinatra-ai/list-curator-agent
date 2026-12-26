@@ -99,8 +99,8 @@ const GATES = [
     suffix: ":schema-review:input",
     guarded: "collect",
     proposer: "propose",
-    // The proposal as shown, and whether the review could show it in full (an approve of a cut review is refused).
-    shown: ["seedUrls", "outputSchema", "instructions", "cut"],
+    // The field texts the review showed, including any edits shown on a retry.
+    shown: ["seedUrlsText", "outputSchemaText", "instructionsText", "cut"],
     values: ["seedUrls", "outputSchema", "instructions", "schemaError", "seedUrlsText", "outputSchemaText", "instructionsText"],
     // An approval of a proposal that cannot be read asks the same review again (cinatra#5851).
     askedAgain: "schema_gate",
@@ -202,7 +202,7 @@ for (const gate of GATES) {
 describe("the decision step reads the parsed answer", () => {
   // What each answer does to the run is driven step by step in
   // gate-answers-drive-the-run.test.mjs; these cases name where it is read.
-  it("hands the whole answer and the values shown to the parse step as JSON without a code fence", () => {
+  it("hands the whole answer, review fields and cut flag to the parse step as JSON without a code fence", () => {
     const written = (name) => `{{ ${name} | tojson | replace('\`', '\\\\u0060') }}`;
     for (const gate of GATES) {
       const { wrap } = branchOf(review(gate.suffix).id);
@@ -212,7 +212,7 @@ describe("the decision step reads the parsed answer", () => {
     }
   });
 
-  it("takes the verdict from a parse step that reads that answer, and nothing else", () => {
+  it("reads only the verdict from the step that parses the wrapped answer and review data", () => {
     for (const gate of GATES) {
       const { parser, reader } = branchOf(review(gate.suffix).id);
       expect(reader.component_type).toBe("PluginTemplateNode");

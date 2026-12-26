@@ -4,9 +4,9 @@ Build a CRM list from a plain-language request. Review the scrape plan before co
 
 **Install and configure:** Publish to your Cinatra marketplace and install from the Extensions hub. Child agents need no extra credentials beyond a connected workspace. Provide `intent`. Optional inputs are `seedUrls`, `listName` and `targetMemberType` (`"contact"` by default or `"account"`). `"mixed"` returns an error.
 
-**Usage example:** Set `intent` to `"Find founders of European Series A AI startups"`. At Gate 1, edit seed pages (one address per line), scrape schema (one JSON object with unique keys) and instructions. Invalid schemas reopen the review with an explanation and any edits the form can show. Approve to collect. At Gate 2, review members and edit the list name before approving.
+**Usage example:** Set `intent` to `"Find founders of European Series A AI startups"`. At Gate 1, edit seed pages (one address per line), scrape schema (one JSON object with unique keys) and instructions. Approve to collect. At Gate 2, review members and edit the collected name (or the run name if none was collected).
 
-Clearing a form field keeps the proposed value. Seed pages and members each have a 1900-character budget. Schema, instructions and list name each have 2000. Truncated reviews block approval. Revise to request shorter text or fewer members.
+Clearing a field keeps the text shown, including edits after a refused approval. Limits count UTF-16 units. Revise if seed pages or members exceed 1900 units or schema or instructions exceed 2000. A name over 2000 leaves the field empty. Enter a shorter name to approve.
 
 The run returns `listId`, `memberCount`, `accountsCreated`, `contactsCreated`, `failures[]`, `summary`.
 
