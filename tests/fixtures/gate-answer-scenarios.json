@@ -143,9 +143,13 @@
     "message": "1 members were added to the list. s"
   },
   {
-    "name": "both reviews: the screens' approve answers",
+    "name": "refused: screen approval with different instructions and schema",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"instructions\":\"i\",\"outputSchema\":{\"type\":\"object\",\"properties\":{\"approved\":{\"type\":\"boolean\"}}},\"seedUrls\":[\"https://example.test/a\"]}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
@@ -171,9 +175,13 @@
     "message": "1 members were added to the list. s"
   },
   {
-    "name": "both reviews: the stepper's snapshots",
+    "name": "refused: empty scrape-schema snapshot",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"type\":\"scrape-schema\",\"instructions\":\"\",\"outputSchema\":{\"type\":\"object\",\"properties\":{}},\"seedUrls\":[],\"snapshotAt\":\"2026-10-28T00:00:00.000Z\"}",
+      "{\"decision\":\"approve\"}",
       "{\"type\":\"final-list\",\"listName\":\"CTOs\",\"memberRefs\":[{\"objectType\":\"contact\",\"objectId\":\"c1\"}],\"memberCount\":1,\"snapshotAt\":\"2026-10-28T00:00:00.000Z\"}"
     ],
     "runs": [
@@ -284,9 +292,13 @@
     "message": "You declined the scrape plan, so the run stopped before collecting any member and before creating a list."
   },
   {
-    "name": "both reviews: the stepper's snapshots in the attachment envelope",
+    "name": "refused: empty scrape-schema snapshot in the attachment envelope",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"text\":\"{\\\"type\\\":\\\"scrape-schema\\\",\\\"instructions\\\":\\\"\\\",\\\"outputSchema\\\":{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{}},\\\"seedUrls\\\":[],\\\"snapshotAt\\\":\\\"2026-10-28T00:00:00.000Z\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}",
+      "{\"decision\":\"approve\"}",
       "{\"text\":\"{\\\"type\\\":\\\"final-list\\\",\\\"listName\\\":\\\"CTOs\\\",\\\"memberRefs\\\":[{\\\"objectType\\\":\\\"contact\\\",\\\"objectId\\\":\\\"c1\\\"}],\\\"memberCount\\\":1,\\\"snapshotAt\\\":\\\"2026-10-28T00:00:00.000Z\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
     ],
     "runs": [
@@ -439,9 +451,13 @@
     "message": "The answer to the list review was not understood, so no CRM list was created and no member was added to one."
   },
   {
-    "name": "schema review: an approved schema that holds a decision property",
+    "name": "refused: different schema containing a decision property",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"instructions\":\"i\",\"outputSchema\":{\"type\":\"object\",\"decision\":\"reject\"},\"seedUrls\":[\"https://example.test/a\"]}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -1193,9 +1209,13 @@
     "message": "The answer to the scrape plan review was not understood, so the run stopped before collecting any member and before creating a list."
   },
   {
-    "name": "both reviews: approve whose instructions hold a line break and a tab",
+    "name": "refused: instructions with a line break and tab",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"instructions\":\"line one\\nline two\\tend\",\"outputSchema\":{\"type\":\"object\"},\"seedUrls\":[]}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -1277,9 +1297,13 @@
     "message": "1 members were added to the list. s"
   },
   {
-    "name": "both reviews: the screen's approve whose instructions hold a code fence",
+    "name": "refused: instructions with a code fence",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"instructions\":\"Use ```json\\n{}\\n```\",\"outputSchema\":{\"type\":\"object\"},\"seedUrls\":[\"https://example.test\"]}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
@@ -1291,9 +1315,13 @@
     "message": "1 members were added to the list. s"
   },
   {
-    "name": "both reviews: the screen's approve whose schema holds 1e-7",
+    "name": "refused: schema containing 1e-7",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"instructions\":\"i\",\"outputSchema\":{\"type\":\"number\",\"minimum\":1e-7},\"seedUrls\":[\"https://example.test\"]}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
@@ -1305,10 +1333,16 @@
     "message": "1 members were added to the list. s"
   },
   {
-    "name": "both reviews: the screens' approves whose fields hold a DEL character",
+    "name": "refused: DEL characters in both approvals",
+    "refused": [
+      "schema_gate",
+      "list_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"instructions\":\"ab\",\"outputSchema\":{\"type\":\"object\"},\"seedUrls\":[]}",
-      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
+      "{\"decision\":\"approve\"}",
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}",
+      "{\"decision\":\"approve\"}"
     ],
     "runs": [
       "propose",
@@ -1319,10 +1353,16 @@
     "message": "1 members were added to the list. s"
   },
   {
-    "name": "both reviews: the screens' fenced and DEL approves in the envelope",
+    "name": "refused: fenced instructions and a DEL in the enveloped approvals",
+    "refused": [
+      "schema_gate",
+      "list_gate"
+    ],
     "answers": [
       "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"instructions\\\":\\\"Use ```json\\\\n{}\\\\n```\\\",\\\"outputSchema\\\":{\\\"type\\\":\\\"object\\\"},\\\"seedUrls\\\":[\\\"https://example.test\\\"]}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}",
-      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"listName\\\":\\\"CTOs\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
+      "{\"decision\":\"approve\"}",
+      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"listName\\\":\\\"CTOs\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}",
+      "{\"decision\":\"approve\"}"
     ],
     "runs": [
       "propose",
@@ -1333,9 +1373,13 @@
     "message": "1 members were added to the list. s"
   },
   {
-    "name": "schema review: the 1e-7 approve in the envelope, then the list approve",
+    "name": "refused: schema containing 1e-7 in the envelope",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"instructions\\\":\\\"i\\\",\\\"outputSchema\\\":{\\\"type\\\":\\\"number\\\",\\\"minimum\\\":1e-7},\\\"seedUrls\\\":[\\\"https://example.test\\\"]}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -1745,52 +1789,14 @@
     "message": "The answer to the list review was not understood, so no CRM list was created and no member was added to one."
   },
   {
-    "name": "edits: the three edits at the scrape-plan review reach collect",
+    "name": "refused: all three plan fields changed",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}},\"instructions\":\"Read the team page only.\"}",
-      "{\"decision\":\"approve\"}"
-    ],
-    "runs": [
-      "propose",
-      "collect",
-      "create"
-    ],
-    "ends": "curation_summary",
-    "message": "1 members were added to the list. s",
-    "receives": [
-      {
-        "step": "collect",
-        "call": 0,
-        "inputs": {
-          "seedUrls": [
-            "https://example.test/edited-1",
-            "https://example.test/edited-2"
-          ],
-          "outputSchema": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              }
-            }
-          },
-          "instructions": "Read the team page only."
-        }
-      },
-      {
-        "step": "create",
-        "call": 0,
-        "inputs": {
-          "listName": "CTOs"
-        }
-      }
-    ]
-  },
-  {
-    "name": "edits: the list name edited at the list review reaches create",
-    "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\",\"listName\":\"Renamed\"}"
+      "{\"decision\":\"approve\"}"
     ],
     "runs": [
       "propose",
@@ -1817,16 +1823,20 @@
         "step": "create",
         "call": 0,
         "inputs": {
-          "listName": "Renamed"
+          "listName": "CTOs"
         }
       }
     ]
   },
   {
-    "name": "edits: edits at both reviews reach both steps",
+    "name": "refused: changed list name",
+    "refused": [
+      "list_gate"
+    ],
     "answers": [
-      "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}},\"instructions\":\"Read the team page only.\"}",
-      "{\"decision\":\"approve\",\"listName\":\"Renamed\"}"
+      "{\"decision\":\"approve\"}",
+      "{\"decision\":\"approve\",\"listName\":\"Renamed\"}",
+      "{\"decision\":\"approve\"}"
     ],
     "runs": [
       "propose",
@@ -1841,25 +1851,61 @@
         "call": 0,
         "inputs": {
           "seedUrls": [
-            "https://example.test/edited-1",
-            "https://example.test/edited-2"
+            "https://example.test/a"
           ],
           "outputSchema": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              }
-            }
+            "type": "object"
           },
-          "instructions": "Read the team page only."
+          "instructions": ""
         }
       },
       {
         "step": "create",
         "call": 0,
         "inputs": {
-          "listName": "Renamed"
+          "listName": "CTOs"
+        }
+      }
+    ]
+  },
+  {
+    "name": "refused: changes at both reviews",
+    "refused": [
+      "schema_gate",
+      "list_gate"
+    ],
+    "answers": [
+      "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}},\"instructions\":\"Read the team page only.\"}",
+      "{\"decision\":\"approve\"}",
+      "{\"decision\":\"approve\",\"listName\":\"Renamed\"}",
+      "{\"decision\":\"approve\"}"
+    ],
+    "runs": [
+      "propose",
+      "collect",
+      "create"
+    ],
+    "ends": "curation_summary",
+    "message": "1 members were added to the list. s",
+    "receives": [
+      {
+        "step": "collect",
+        "call": 0,
+        "inputs": {
+          "seedUrls": [
+            "https://example.test/a"
+          ],
+          "outputSchema": {
+            "type": "object"
+          },
+          "instructions": ""
+        }
+      },
+      {
+        "step": "create",
+        "call": 0,
+        "inputs": {
+          "listName": "CTOs"
         }
       }
     ]
@@ -2009,9 +2055,13 @@
     ]
   },
   {
-    "name": "edits: only the seed URLs edited: the schema and the instructions stay as shown",
+    "name": "refused: changed seed URLs",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"]}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2027,8 +2077,7 @@
         "call": 0,
         "inputs": {
           "seedUrls": [
-            "https://example.test/edited-1",
-            "https://example.test/edited-2"
+            "https://example.test/a"
           ],
           "outputSchema": {
             "type": "object"
@@ -2046,9 +2095,13 @@
     ]
   },
   {
-    "name": "edits: only the schema edited: the seed URLs and the instructions stay as shown",
+    "name": "refused: changed schema",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}}}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2067,12 +2120,7 @@
             "https://example.test/a"
           ],
           "outputSchema": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              }
-            }
+            "type": "object"
           },
           "instructions": ""
         }
@@ -2087,9 +2135,13 @@
     ]
   },
   {
-    "name": "edits: only the instructions edited: the seed URLs and the schema stay as shown",
+    "name": "refused: changed instructions",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"instructions\":\"Read the team page only.\"}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2110,7 +2162,7 @@
           "outputSchema": {
             "type": "object"
           },
-          "instructions": "Read the team page only."
+          "instructions": ""
         }
       },
       {
@@ -2123,10 +2175,16 @@
     ]
   },
   {
-    "name": "edits: edits in the attachment envelope's text reach both steps",
+    "name": "refused: changes in both attachment envelopes",
+    "refused": [
+      "schema_gate",
+      "list_gate"
+    ],
     "answers": [
       "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"seedUrls\\\":[\\\"https://example.test/edited-1\\\",\\\"https://example.test/edited-2\\\"],\\\"outputSchema\\\":{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"name\\\":{\\\"type\\\":\\\"string\\\"}}},\\\"instructions\\\":\\\"Read the team page only.\\\"}\",\"attachments\":[]}",
-      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"listName\\\":\\\"Renamed\\\"}\",\"attachments\":[]}"
+      "{\"decision\":\"approve\"}",
+      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"listName\\\":\\\"Renamed\\\"}\",\"attachments\":[]}",
+      "{\"decision\":\"approve\"}"
     ],
     "runs": [
       "propose",
@@ -2141,34 +2199,34 @@
         "call": 0,
         "inputs": {
           "seedUrls": [
-            "https://example.test/edited-1",
-            "https://example.test/edited-2"
+            "https://example.test/a"
           ],
           "outputSchema": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              }
-            }
+            "type": "object"
           },
-          "instructions": "Read the team page only."
+          "instructions": ""
         }
       },
       {
         "step": "create",
         "call": 0,
         "inputs": {
-          "listName": "Renamed"
+          "listName": "CTOs"
         }
       }
     ]
   },
   {
-    "name": "edits: edits in the host's snapshot reach both steps",
+    "name": "refused: changed scrape-schema snapshot and final-list snapshot with another name",
+    "refused": [
+      "schema_gate",
+      "list_gate"
+    ],
     "answers": [
       "{\"type\":\"scrape-schema\",\"instructions\":\"Read the team page only.\",\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}},\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"snapshotAt\":\"2026-01-01T00:00:00.000Z\"}",
-      "{\"type\":\"final-list\",\"listName\":\"Renamed\",\"memberRefs\":[],\"memberCount\":0,\"snapshotAt\":\"2026-01-01T00:00:00.000Z\"}"
+      "{\"decision\":\"approve\"}",
+      "{\"type\":\"final-list\",\"listName\":\"Renamed\",\"memberRefs\":[],\"memberCount\":0,\"snapshotAt\":\"2026-01-01T00:00:00.000Z\"}",
+      "{\"decision\":\"approve\"}"
     ],
     "runs": [
       "propose",
@@ -2183,34 +2241,34 @@
         "call": 0,
         "inputs": {
           "seedUrls": [
-            "https://example.test/edited-1",
-            "https://example.test/edited-2"
+            "https://example.test/a"
           ],
           "outputSchema": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              }
-            }
+            "type": "object"
           },
-          "instructions": "Read the team page only."
+          "instructions": ""
         }
       },
       {
         "step": "create",
         "call": 0,
         "inputs": {
-          "listName": "Renamed"
+          "listName": "CTOs"
         }
       }
     ]
   },
   {
-    "name": "edits: the host's empty snapshot runs with the values shown",
+    "name": "refused: empty scrape-schema and final-list snapshots",
+    "refused": [
+      "schema_gate",
+      "list_gate"
+    ],
     "answers": [
       "{\"type\":\"scrape-schema\",\"instructions\":\"\",\"outputSchema\":{\"type\":\"object\",\"properties\":{}},\"seedUrls\":[],\"snapshotAt\":\"2026-01-01T00:00:00.000Z\"}",
-      "{\"type\":\"final-list\",\"listName\":\"\",\"memberRefs\":[],\"memberCount\":0,\"snapshotAt\":\"2026-01-01T00:00:00.000Z\"}"
+      "{\"decision\":\"approve\"}",
+      "{\"type\":\"final-list\",\"listName\":\"\",\"memberRefs\":[],\"memberCount\":0,\"snapshotAt\":\"2026-01-01T00:00:00.000Z\"}",
+      "{\"decision\":\"approve\"}"
     ],
     "runs": [
       "propose",
@@ -2243,9 +2301,13 @@
     ]
   },
   {
-    "name": "edits: the host's snapshot with the default schema and edited seed URLs runs with the schema shown",
+    "name": "refused: snapshot with default schema and changed seed URLs",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"type\":\"scrape-schema\",\"instructions\":\"\",\"outputSchema\":{\"type\":\"object\",\"properties\":{}},\"seedUrls\":[\"https://example.test/edited-1\"],\"snapshotAt\":\"2026-01-01T00:00:00.000Z\"}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2261,7 +2323,7 @@
         "call": 0,
         "inputs": {
           "seedUrls": [
-            "https://example.test/edited-1"
+            "https://example.test/a"
           ],
           "outputSchema": {
             "type": "object"
@@ -2279,46 +2341,13 @@
     ]
   },
   {
-    "name": "edits: an object schema with no properties outside a snapshot reaches collect",
+    "name": "refused: schema with empty properties",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"outputSchema\":{\"type\":\"object\",\"properties\":{}}}",
-      "{\"decision\":\"approve\"}"
-    ],
-    "runs": [
-      "propose",
-      "collect",
-      "create"
-    ],
-    "ends": "curation_summary",
-    "message": "1 members were added to the list. s",
-    "receives": [
-      {
-        "step": "collect",
-        "call": 0,
-        "inputs": {
-          "seedUrls": [
-            "https://example.test/a"
-          ],
-          "outputSchema": {
-            "type": "object",
-            "properties": {}
-          },
-          "instructions": ""
-        }
-      },
-      {
-        "step": "create",
-        "call": 0,
-        "inputs": {
-          "listName": "CTOs"
-        }
-      }
-    ]
-  },
-  {
-    "name": "edits: a schema that is a number runs with the schema shown",
-    "answers": [
-      "{\"decision\":\"approve\",\"outputSchema\":7}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2352,9 +2381,53 @@
     ]
   },
   {
-    "name": "edits: a decision with the snapshot's type and an object schema with no properties reaches collect",
+    "name": "refused: numeric schema",
+    "refused": [
+      "schema_gate"
+    ],
+    "answers": [
+      "{\"decision\":\"approve\",\"outputSchema\":7}",
+      "{\"decision\":\"approve\"}",
+      "{\"decision\":\"approve\"}"
+    ],
+    "runs": [
+      "propose",
+      "collect",
+      "create"
+    ],
+    "ends": "curation_summary",
+    "message": "1 members were added to the list. s",
+    "receives": [
+      {
+        "step": "collect",
+        "call": 0,
+        "inputs": {
+          "seedUrls": [
+            "https://example.test/a"
+          ],
+          "outputSchema": {
+            "type": "object"
+          },
+          "instructions": ""
+        }
+      },
+      {
+        "step": "create",
+        "call": 0,
+        "inputs": {
+          "listName": "CTOs"
+        }
+      }
+    ]
+  },
+  {
+    "name": "refused: schema with empty properties beside a decision and snapshot type",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"type\":\"scrape-schema\",\"outputSchema\":{\"type\":\"object\",\"properties\":{}}}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2373,8 +2446,7 @@
             "https://example.test/a"
           ],
           "outputSchema": {
-            "type": "object",
-            "properties": {}
+            "type": "object"
           },
           "instructions": ""
         }
@@ -2389,9 +2461,13 @@
     ]
   },
   {
-    "name": "edits: the same answer in the attachment envelope reaches collect",
+    "name": "refused: schema with empty properties beside an enveloped decision and snapshot type",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"type\\\":\\\"scrape-schema\\\",\\\"outputSchema\\\":{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{}}}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\"}]}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2410,8 +2486,7 @@
             "https://example.test/a"
           ],
           "outputSchema": {
-            "type": "object",
-            "properties": {}
+            "type": "object"
           },
           "instructions": ""
         }
@@ -2426,9 +2501,13 @@
     ]
   },
   {
-    "name": "edits: a decision beside every key of the host's snapshot is an answer, and its schema reaches collect",
+    "name": "refused: changed snapshot fields beside a decision",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"type\":\"scrape-schema\",\"instructions\":\"\",\"outputSchema\":{\"type\":\"object\",\"properties\":{}},\"seedUrls\":[\"https://example.test/edited-1\"],\"snapshotAt\":\"2026-01-01T00:00:00.000Z\"}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2444,11 +2523,10 @@
         "call": 0,
         "inputs": {
           "seedUrls": [
-            "https://example.test/edited-1"
+            "https://example.test/a"
           ],
           "outputSchema": {
-            "type": "object",
-            "properties": {}
+            "type": "object"
           },
           "instructions": ""
         }
@@ -2463,9 +2541,13 @@
     ]
   },
   {
-    "name": "edits: the host's snapshot in the attachment envelope runs with the schema shown",
+    "name": "refused: changed snapshot in the attachment envelope",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"text\":\"{\\\"type\\\":\\\"scrape-schema\\\",\\\"instructions\\\":\\\"\\\",\\\"outputSchema\\\":{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{}},\\\"seedUrls\\\":[\\\"https://example.test/edited-1\\\"],\\\"snapshotAt\\\":\\\"2026-01-01T00:00:00.000Z\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\"}]}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2481,7 +2563,7 @@
         "call": 0,
         "inputs": {
           "seedUrls": [
-            "https://example.test/edited-1"
+            "https://example.test/a"
           ],
           "outputSchema": {
             "type": "object"
@@ -2609,9 +2691,13 @@
     ]
   },
   {
-    "name": "edits: an empty seed URL list runs with the seed URLs shown",
+    "name": "refused: empty seed URL list",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":[]}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2645,9 +2731,13 @@
     ]
   },
   {
-    "name": "edits: a seed URL list with a blank entry runs with the seed URLs shown",
+    "name": "refused: blank seed URL entry",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/b\",\"  \"]}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2681,9 +2771,13 @@
     ]
   },
   {
-    "name": "edits: a seed URL list with a number runs with the seed URLs shown",
+    "name": "refused: numeric seed URL entry",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/b\",1]}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2717,9 +2811,13 @@
     ]
   },
   {
-    "name": "edits: seed URLs that are not a list run with the seed URLs shown",
+    "name": "refused: seed URLs outside a list",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":\"https://example.test/b\"}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2753,9 +2851,13 @@
     ]
   },
   {
-    "name": "edits: a schema that is not an object runs with the schema shown",
+    "name": "refused: non-object schema",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"outputSchema\":[\"a\"]}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2789,9 +2891,13 @@
     ]
   },
   {
-    "name": "edits: instructions that are not a string run with no instructions",
+    "name": "refused: non-string instructions",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"instructions\":7}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -2825,7 +2931,10 @@
     ]
   },
   {
-    "name": "edits: a blank list name is no name: the list review is asked again, and an approve without a name then runs with the name shown",
+    "name": "refused: blank list name",
+    "refused": [
+      "list_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\",\"listName\":\" \\t \"}",
@@ -2862,10 +2971,14 @@
     ]
   },
   {
-    "name": "edits: a list name that is not a string runs with the name shown",
+    "name": "refused: numeric list name",
+    "refused": [
+      "list_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\",\"listName\":7}"
+      "{\"decision\":\"approve\",\"listName\":7}",
+      "{\"decision\":\"approve\"}"
     ],
     "runs": [
       "propose",
@@ -2898,10 +3011,16 @@
     ]
   },
   {
-    "name": "edits: edited values keep their characters",
+    "name": "refused: special characters in changed values",
+    "refused": [
+      "schema_gate",
+      "list_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"instructions\":\"Use `code` <b> & 'quotes' \\\"too\\\" é\\n```\\nend\",\"outputSchema\":{\"title\":\"`a` <b>\"}}",
-      "{\"decision\":\"approve\",\"listName\":\"R&D `list` <b> é\"}"
+      "{\"decision\":\"approve\"}",
+      "{\"decision\":\"approve\",\"listName\":\"R&D `list` <b> é\"}",
+      "{\"decision\":\"approve\"}"
     ],
     "runs": [
       "propose",
@@ -2919,24 +3038,28 @@
             "https://example.test/a"
           ],
           "outputSchema": {
-            "title": "`a` <b>"
+            "type": "object"
           },
-          "instructions": "Use `code` <b> & 'quotes' \"too\" é\n```\nend"
+          "instructions": ""
         }
       },
       {
         "step": "create",
         "call": 0,
         "inputs": {
-          "listName": "R&D `list` <b> é"
+          "listName": "CTOs"
         }
       }
     ]
   },
   {
-    "name": "edits: a list revise keeps the edited plan for the second collect",
+    "name": "refused: changed plan before a list revision",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}},\"instructions\":\"Read the team page only.\"}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"revise\",\"note\":\"again\"}",
       "{\"decision\":\"approve\"}"
     ],
@@ -2954,18 +3077,12 @@
         "call": 0,
         "inputs": {
           "seedUrls": [
-            "https://example.test/edited-1",
-            "https://example.test/edited-2"
+            "https://example.test/a"
           ],
           "outputSchema": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              }
-            }
+            "type": "object"
           },
-          "instructions": "Read the team page only."
+          "instructions": ""
         }
       },
       {
@@ -2980,18 +3097,12 @@
         "call": 1,
         "inputs": {
           "seedUrls": [
-            "https://example.test/edited-1",
-            "https://example.test/edited-2"
+            "https://example.test/a"
           ],
           "outputSchema": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              }
-            }
+            "type": "object"
           },
-          "instructions": "Read the team page only.",
+          "instructions": "",
           "reviewAnswer": "{\"decision\":\"revise\",\"note\":\"again\"}"
         }
       }
@@ -3036,10 +3147,14 @@
     ]
   },
   {
-    "name": "edits: a schema revise, then an edited approve",
+    "name": "refused: changed plan after a revision",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"revise\",\"note\":\"other pages\",\"seedUrls\":[\"https://example.test/ignored\"]}",
       "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}},\"instructions\":\"Read the team page only.\"}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\"}"
     ],
     "runs": [
@@ -3056,18 +3171,12 @@
         "call": 0,
         "inputs": {
           "seedUrls": [
-            "https://example.test/edited-1",
-            "https://example.test/edited-2"
+            "https://example.test/a"
           ],
           "outputSchema": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              }
-            }
+            "type": "object"
           },
-          "instructions": "Read the team page only."
+          "instructions": ""
         }
       },
       {
@@ -3092,8 +3201,12 @@
   },
   {
     "name": "edits: a reject with a name at the list review creates nothing",
+    "refused": [
+      "schema_gate"
+    ],
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}},\"instructions\":\"Read the team page only.\"}",
+      "{\"decision\":\"approve\"}",
       "{\"decision\":\"reject\",\"listName\":\"Renamed\"}"
     ],
     "runs": [
@@ -3108,18 +3221,12 @@
         "call": 0,
         "inputs": {
           "seedUrls": [
-            "https://example.test/edited-1",
-            "https://example.test/edited-2"
+            "https://example.test/a"
           ],
           "outputSchema": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              }
-            }
+            "type": "object"
           },
-          "instructions": "Read the team page only."
+          "instructions": ""
         }
       }
     ]
