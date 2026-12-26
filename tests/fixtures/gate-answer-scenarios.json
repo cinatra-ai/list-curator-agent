@@ -34,7 +34,7 @@
     "answers": [
       "{\"decision\":\"revise\",\"note\":\"use the team page\"}",
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -102,7 +102,7 @@
     "note": {
       "step": "collect",
       "call": 1,
-      "input": "reviewAnswer",
+      "input": "note",
       "contains": "drop row 1"
     }
   },
@@ -111,7 +111,7 @@
     "answers": [
       "{\"decision\":\"approve\"}",
       "{\"decision\":\"revise\",\"note\":\"drop row 1\"}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -124,7 +124,7 @@
     "note": {
       "step": "collect",
       "call": 1,
-      "input": "reviewAnswer",
+      "input": "note",
       "contains": "drop row 1"
     }
   },
@@ -132,7 +132,7 @@
     "name": "both reviews: approve",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -157,10 +157,11 @@
     "message": "1 members were added to the list. s"
   },
   {
-    "name": "both reviews: the host's bare Continue",
+    "name": "both reviews: the host's bare Continue, then supply a valid list name",
     "answers": [
       "[Approved by operator]",
-      "[Approved by operator]"
+      "[Approved by operator]",
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -185,10 +186,11 @@
     "message": "1 members were added to the list. s"
   },
   {
-    "name": "both reviews: the chat gate's empty approval",
+    "name": "both reviews: the chat gate's empty approval, then supply a valid list name",
     "answers": [
       "{\"approved\":true}",
-      "{\"approved\":true}"
+      "{\"approved\":true}",
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -259,10 +261,11 @@
     "message": "1 members were added to the list. s"
   },
   {
-    "name": "both reviews: the bare Continue in the attachment envelope",
+    "name": "both reviews: the bare Continue in the attachment envelope, then supply a valid list name",
     "answers": [
       "{\"text\":\"[Approved by operator]\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}",
-      "{\"text\":\"[Approved by operator]\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
+      "{\"text\":\"[Approved by operator]\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}",
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -298,10 +301,11 @@
     "message": "1 members were added to the list. s"
   },
   {
-    "name": "both reviews: the chat gate's empty approval in the attachment envelope",
+    "name": "both reviews: the chat gate's empty approval in the attachment envelope, then supply a valid list name",
     "answers": [
       "{\"text\":\"{\\\"approved\\\":true}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}",
-      "{\"text\":\"{\\\"approved\\\":true}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
+      "{\"text\":\"{\\\"approved\\\":true}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}",
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -389,7 +393,7 @@
     "name": "list review: a unicode-escaped approve key",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"deci\\u0073ion\":\"approve\"}"
+      "{\"deci\\u0073ion\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -442,7 +446,7 @@
     "name": "approved as shown: different schema containing a decision property",
     "answers": [
       "{\"decision\":\"approve\",\"instructions\":\"i\",\"outputSchema\":{\"type\":\"object\",\"decision\":\"reject\"},\"seedUrls\":[\"https://example.test/a\"]}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -456,7 +460,7 @@
     "name": "list review: approve with a nested reject",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\",\"meta\":{\"decision\":\"reject\"}}"
+      "{\"decision\":\"approve\",\"meta\":{\"decision\":\"reject\"},\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -470,7 +474,7 @@
     "name": "list review: approve in the envelope with an attachment named like a reject",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"{\\\"decision\\\":\\\"reject\\\"}.txt\"}]}"
+      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"listName\\\":\\\"CTOs\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"{\\\"decision\\\":\\\"reject\\\"}.txt\"}]}"
     ],
     "runs": [
       "propose",
@@ -623,7 +627,7 @@
     "name": "list review: approve written with a space",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\": \"approve\"}"
+      "{\"decision\": \"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -663,7 +667,7 @@
     "name": "list review: approve with a code fence in the note",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\",\"note\":\"see ```x```\"}"
+      "{\"decision\":\"approve\",\"note\":\"see ```x```\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -766,7 +770,7 @@
     "name": "list review: approve inside an envelope written with a space",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"text\":\"{\\\"decision\\\": \\\"approve\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
+      "{\"text\":\"{\\\"decision\\\": \\\"approve\\\",\\\"listName\\\":\\\"CTOs\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
     ],
     "runs": [
       "propose",
@@ -793,7 +797,7 @@
     "name": "list review: approve with a note that quotes a reject",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\",\"note\":\"earlier I wrote \\\"decision\\\":\\\"reject\\\"\"}"
+      "{\"decision\":\"approve\",\"note\":\"earlier I wrote \\\"decision\\\":\\\"reject\\\"\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -820,7 +824,7 @@
     "name": "list review: approve in the envelope with a note that quotes a reject",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"note\\\":\\\"earlier I wrote \\\\\\\"decision\\\\\\\":\\\\\\\"reject\\\\\\\"\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
+      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"note\\\":\\\"earlier I wrote \\\\\\\"decision\\\\\\\":\\\\\\\"reject\\\\\\\"\\\",\\\"listName\\\":\\\"CTOs\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
     ],
     "runs": [
       "propose",
@@ -977,7 +981,7 @@
     "name": "list review: agreeing: an envelope with a top-level decision approve beside the approve marker",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"text\":\"[Approved by operator]\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}],\"decision\":\"approve\"}"
+      "{\"text\":\"[Approved by operator]\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}],\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -1093,7 +1097,7 @@
     "name": "list review: agreeing: approved true beside a decision approve",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"approved\":true,\"decision\":\"approve\"}"
+      "{\"approved\":true,\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -1196,7 +1200,7 @@
     "name": "approved as shown: instructions with a line break and tab",
     "answers": [
       "{\"decision\":\"approve\",\"instructions\":\"line one\\nline two\\tend\",\"outputSchema\":{\"type\":\"object\"},\"seedUrls\":[]}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -1210,7 +1214,7 @@
     "name": "list review: approve whose note holds a control character",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\",\"note\":\"a\\u0001b\"}"
+      "{\"decision\":\"approve\",\"note\":\"a\\u0001b\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -1224,7 +1228,7 @@
     "name": "list review: approve whose note holds a quote and a backslash",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\",\"note\":\"say \\\"yes\\\" \\\\ ok\"}"
+      "{\"decision\":\"approve\",\"note\":\"say \\\"yes\\\" \\\\ ok\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -1238,7 +1242,7 @@
     "name": "list review: approve whose note holds a line separator and an emoji",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\",\"note\":\"a b 😀\"}"
+      "{\"decision\":\"approve\",\"note\":\"a b 😀\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -1252,7 +1256,7 @@
     "name": "list review: approve in the envelope whose note holds a line break",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"note\\\":\\\"x\\\\ny\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
+      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"note\\\":\\\"x\\\\ny\\\",\\\"listName\\\":\\\"CTOs\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
     ],
     "runs": [
       "propose",
@@ -1266,7 +1270,7 @@
     "name": "list review: approve whose note holds a DEL character",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\",\"note\":\"ab\"}"
+      "{\"decision\":\"approve\",\"note\":\"ab\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -1336,7 +1340,7 @@
     "name": "approved as shown: schema containing 1e-7 in the envelope",
     "answers": [
       "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"instructions\\\":\\\"i\\\",\\\"outputSchema\\\":{\\\"type\\\":\\\"number\\\",\\\"minimum\\\":1e-7},\\\"seedUrls\\\":[\\\"https://example.test\\\"]}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -1350,7 +1354,7 @@
     "name": "both reviews: approve in the envelope whose attachment metadata holds a code fence",
     "answers": [
       "{\"text\":\"{\\\"decision\\\":\\\"approve\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/markdown\",\"originKind\":\"upload\",\"filename\":\"notes ```json {} ```.txt\"}]}",
-      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/markdown\",\"originKind\":\"upload\",\"filename\":\"notes ```json {} ```.txt\"}]}"
+      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"listName\\\":\\\"CTOs\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/markdown\",\"originKind\":\"upload\",\"filename\":\"notes ```json {} ```.txt\"}]}"
     ],
     "runs": [
       "propose",
@@ -1361,10 +1365,11 @@
     "message": "1 members were added to the list. s"
   },
   {
-    "name": "both reviews: the bare Continue in the envelope whose attachment metadata holds a code fence",
+    "name": "both reviews: the bare Continue in the envelope whose attachment metadata holds a code fence, then supply a valid list name",
     "answers": [
       "{\"text\":\"[Approved by operator]\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/markdown\",\"originKind\":\"upload\",\"filename\":\"notes ```json {} ```.txt\"}]}",
-      "{\"text\":\"[Approved by operator]\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/markdown\",\"originKind\":\"upload\",\"filename\":\"notes ```json {} ```.txt\"}]}"
+      "{\"text\":\"[Approved by operator]\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/markdown\",\"originKind\":\"upload\",\"filename\":\"notes ```json {} ```.txt\"}]}",
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -1415,7 +1420,7 @@
     "name": "list review: approve whose numbers jq writes in another form",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\",\"n\":[1e21,-0,1E-7,0.5]}"
+      "{\"decision\":\"approve\",\"n\":[1e21,-0,1E-7,0.5],\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -1466,7 +1471,7 @@
     "name": "list review: agreeing: decision, approved and text all approve",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\",\"approved\":true,\"text\":\"[Approved by operator]\"}"
+      "{\"decision\":\"approve\",\"approved\":true,\"text\":\"[Approved by operator]\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -1480,7 +1485,7 @@
     "name": "list review: agreeing: decision, approved and text all approve, inside the envelope",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"approved\\\":true,\\\"text\\\":\\\"[Approved by operator]\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
+      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"approved\\\":true,\\\"text\\\":\\\"[Approved by operator]\\\",\\\"listName\\\":\\\"CTOs\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
     ],
     "runs": [
       "propose",
@@ -1637,7 +1642,7 @@
     "name": "list review: approve in the envelope whose note holds a tab",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"note\\\":\\\"x\\\\ty\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
+      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"note\\\":\\\"x\\\\ty\\\",\\\"listName\\\":\\\"CTOs\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
     ],
     "runs": [
       "propose",
@@ -1651,7 +1656,7 @@
     "name": "list review: approve in the envelope whose note holds a control character",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"note\\\":\\\"a\\\\u0001b\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
+      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"note\\\":\\\"a\\\\u0001b\\\",\\\"listName\\\":\\\"CTOs\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
     ],
     "runs": [
       "propose",
@@ -1665,7 +1670,7 @@
     "name": "list review: approve in the envelope whose note holds a quote and a backslash",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"note\\\":\\\"say \\\\\\\"yes\\\\\\\" \\\\\\\\ ok\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
+      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"note\\\":\\\"say \\\\\\\"yes\\\\\\\" \\\\\\\\ ok\\\",\\\"listName\\\":\\\"CTOs\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
     ],
     "runs": [
       "propose",
@@ -1679,7 +1684,7 @@
     "name": "list review: approve in the envelope whose note holds a line separator and an emoji",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"note\\\":\\\"a b 😀\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
+      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"note\\\":\\\"a b 😀\\\",\\\"listName\\\":\\\"CTOs\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
     ],
     "runs": [
       "propose",
@@ -1693,7 +1698,7 @@
     "name": "list review: approve in the envelope whose note holds a DEL character",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"note\\\":\\\"ab\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
+      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"note\\\":\\\"ab\\\",\\\"listName\\\":\\\"CTOs\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\",\"filename\":\"notes.txt\"}]}"
     ],
     "runs": [
       "propose",
@@ -1707,7 +1712,7 @@
     "name": "list review: approve whose note holds HTML characters",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\",\"note\":\"<b>&'</b>\"}"
+      "{\"decision\":\"approve\",\"note\":\"<b>&'</b>\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -1721,7 +1726,7 @@
     "name": "list review: approve whose note holds a lone low surrogate, as a character and as an escape",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\",\"note\":\"a\udc00b\\udc01c\"}"
+      "{\"decision\":\"approve\",\"note\":\"a\udc00b\\udc01c\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -1748,7 +1753,7 @@
     "name": "approved as shown: all three plan fields changed",
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}},\"instructions\":\"Read the team page only.\"}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -1781,7 +1786,7 @@
     ]
   },
   {
-    "name": "approved as shown: changed list name",
+    "name": "plan as shown, list name as submitted: changed list name",
     "answers": [
       "{\"decision\":\"approve\"}",
       "{\"decision\":\"approve\",\"listName\":\"Renamed\"}"
@@ -1811,13 +1816,13 @@
         "step": "create",
         "call": 0,
         "inputs": {
-          "listName": "CTOs"
+          "listName": "Renamed"
         }
       }
     ]
   },
   {
-    "name": "approved as shown: changes at both reviews",
+    "name": "plan as shown, list name as submitted: changes at both reviews",
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}},\"instructions\":\"Read the team page only.\"}",
       "{\"decision\":\"approve\",\"listName\":\"Renamed\"}"
@@ -1847,7 +1852,7 @@
         "step": "create",
         "call": 0,
         "inputs": {
-          "listName": "CTOs"
+          "listName": "Renamed"
         }
       }
     ]
@@ -1856,7 +1861,7 @@
     "name": "edits: an approve without an edit runs with the values shown",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -1925,10 +1930,11 @@
     ]
   },
   {
-    "name": "edits: the host's approve marker runs with the values shown",
+    "name": "edits: the host's approve marker requires a list name, then supply a valid list name",
     "answers": [
       "[Approved by operator]",
-      "[Approved by operator]"
+      "[Approved by operator]",
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -1961,10 +1967,11 @@
     ]
   },
   {
-    "name": "edits: a bare approved flag runs with the values shown",
+    "name": "edits: a bare approved flag requires a list name, then supply a valid list name",
     "answers": [
       "{\"approved\":true}",
-      "{\"approved\":true}"
+      "{\"approved\":true}",
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2000,7 +2007,7 @@
     "name": "approved as shown: changed seed URLs",
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"]}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2036,7 +2043,7 @@
     "name": "approved as shown: changed schema",
     "answers": [
       "{\"decision\":\"approve\",\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}}}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2072,7 +2079,7 @@
     "name": "approved as shown: changed instructions",
     "answers": [
       "{\"decision\":\"approve\",\"instructions\":\"Read the team page only.\"}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2105,7 +2112,7 @@
     ]
   },
   {
-    "name": "approved as shown: changes in both attachment envelopes",
+    "name": "plan as shown, list name as submitted: changes in both attachment envelopes",
     "answers": [
       "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"seedUrls\\\":[\\\"https://example.test/edited-1\\\",\\\"https://example.test/edited-2\\\"],\\\"outputSchema\\\":{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"name\\\":{\\\"type\\\":\\\"string\\\"}}},\\\"instructions\\\":\\\"Read the team page only.\\\"}\",\"attachments\":[]}",
       "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"listName\\\":\\\"Renamed\\\"}\",\"attachments\":[]}"
@@ -2135,13 +2142,13 @@
         "step": "create",
         "call": 0,
         "inputs": {
-          "listName": "CTOs"
+          "listName": "Renamed"
         }
       }
     ]
   },
   {
-    "name": "approved as shown: changed scrape-schema snapshot and final-list snapshot with another name",
+    "name": "plan as shown, list name as submitted: changed scrape-schema snapshot and final-list snapshot with another name",
     "answers": [
       "{\"type\":\"scrape-schema\",\"instructions\":\"Read the team page only.\",\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}},\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"snapshotAt\":\"2026-01-01T00:00:00.000Z\"}",
       "{\"type\":\"final-list\",\"listName\":\"Renamed\",\"memberRefs\":[],\"memberCount\":0,\"snapshotAt\":\"2026-01-01T00:00:00.000Z\"}"
@@ -2171,16 +2178,17 @@
         "step": "create",
         "call": 0,
         "inputs": {
-          "listName": "CTOs"
+          "listName": "Renamed"
         }
       }
     ]
   },
   {
-    "name": "approved as shown: empty scrape-schema and final-list snapshots",
+    "name": "approved as shown: empty scrape-schema and final-list snapshots, then supply a valid list name",
     "answers": [
       "{\"type\":\"scrape-schema\",\"instructions\":\"\",\"outputSchema\":{\"type\":\"object\",\"properties\":{}},\"seedUrls\":[],\"snapshotAt\":\"2026-01-01T00:00:00.000Z\"}",
-      "{\"type\":\"final-list\",\"listName\":\"\",\"memberRefs\":[],\"memberCount\":0,\"snapshotAt\":\"2026-01-01T00:00:00.000Z\"}"
+      "{\"type\":\"final-list\",\"listName\":\"\",\"memberRefs\":[],\"memberCount\":0,\"snapshotAt\":\"2026-01-01T00:00:00.000Z\"}",
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2216,7 +2224,7 @@
     "name": "approved as shown: snapshot with default schema and changed seed URLs",
     "answers": [
       "{\"type\":\"scrape-schema\",\"instructions\":\"\",\"outputSchema\":{\"type\":\"object\",\"properties\":{}},\"seedUrls\":[\"https://example.test/edited-1\"],\"snapshotAt\":\"2026-01-01T00:00:00.000Z\"}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2252,7 +2260,7 @@
     "name": "approved as shown: schema with empty properties",
     "answers": [
       "{\"decision\":\"approve\",\"outputSchema\":{\"type\":\"object\",\"properties\":{}}}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2288,7 +2296,7 @@
     "name": "approved as shown: numeric schema",
     "answers": [
       "{\"decision\":\"approve\",\"outputSchema\":7}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2324,7 +2332,7 @@
     "name": "approved as shown: schema with empty properties beside a decision and snapshot type",
     "answers": [
       "{\"decision\":\"approve\",\"type\":\"scrape-schema\",\"outputSchema\":{\"type\":\"object\",\"properties\":{}}}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2360,7 +2368,7 @@
     "name": "approved as shown: schema with empty properties beside an enveloped decision and snapshot type",
     "answers": [
       "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"type\\\":\\\"scrape-schema\\\",\\\"outputSchema\\\":{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{}}}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\"}]}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2396,7 +2404,7 @@
     "name": "approved as shown: changed snapshot fields beside a decision",
     "answers": [
       "{\"decision\":\"approve\",\"type\":\"scrape-schema\",\"instructions\":\"\",\"outputSchema\":{\"type\":\"object\",\"properties\":{}},\"seedUrls\":[\"https://example.test/edited-1\"],\"snapshotAt\":\"2026-01-01T00:00:00.000Z\"}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2432,7 +2440,7 @@
     "name": "approved as shown: changed snapshot in the attachment envelope",
     "answers": [
       "{\"text\":\"{\\\"type\\\":\\\"scrape-schema\\\",\\\"instructions\\\":\\\"\\\",\\\"outputSchema\\\":{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{}},\\\"seedUrls\\\":[\\\"https://example.test/edited-1\\\"],\\\"snapshotAt\\\":\\\"2026-01-01T00:00:00.000Z\\\"}\",\"attachments\":[{\"artifactId\":\"a\",\"representationRevisionId\":\"r\",\"digest\":\"d\",\"mime\":\"text/plain\",\"originKind\":\"upload\"}]}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2469,7 +2477,7 @@
     "answers": [
       "{\"decision\":\"revise\",\"seedUrls\":[\"https://example.test/ignored\"]}",
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2506,7 +2514,7 @@
     "name": "edits: an attachment that names values is not an edit",
     "answers": [
       "{\"text\":\"{\\\"decision\\\":\\\"approve\\\"}\",\"attachments\":[{\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"listName\":\"Renamed\"}]}",
-      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\"}\",\"attachments\":[{\"listName\":\"Renamed\"}]}"
+      "{\"text\":\"{\\\"decision\\\":\\\"approve\\\",\\\"listName\\\":\\\"CTOs\\\"}\",\"attachments\":[{\"listName\":\"Renamed\"}]}"
     ],
     "runs": [
       "propose",
@@ -2542,7 +2550,7 @@
     "name": "edits: nested data that names values is not an edit",
     "answers": [
       "{\"decision\":\"approve\",\"data\":{\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}}}}",
-      "{\"decision\":\"approve\",\"data\":{\"listName\":\"Renamed\"}}"
+      "{\"decision\":\"approve\",\"data\":{\"listName\":\"Renamed\"},\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2578,7 +2586,7 @@
     "name": "approved as shown: empty seed URL list",
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":[]}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2614,7 +2622,7 @@
     "name": "approved as shown: blank seed URL entry",
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/b\",\"  \"]}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2650,7 +2658,7 @@
     "name": "approved as shown: numeric seed URL entry",
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/b\",1]}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2686,7 +2694,7 @@
     "name": "approved as shown: seed URLs outside a list",
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":\"https://example.test/b\"}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2722,7 +2730,7 @@
     "name": "approved as shown: non-object schema",
     "answers": [
       "{\"decision\":\"approve\",\"outputSchema\":[\"a\"]}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2758,7 +2766,7 @@
     "name": "approved as shown: non-string instructions",
     "answers": [
       "{\"decision\":\"approve\",\"instructions\":7}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2791,10 +2799,11 @@
     ]
   },
   {
-    "name": "approved as shown: blank list name",
+    "name": "refuse a blank list name, then supply a valid list name",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\",\"listName\":\" \\t \"}"
+      "{\"decision\":\"approve\",\"listName\":\" \\t \"}",
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2827,10 +2836,11 @@
     ]
   },
   {
-    "name": "approved as shown: numeric list name",
+    "name": "refuse a numeric list name, then supply a valid list name",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\",\"listName\":7}"
+      "{\"decision\":\"approve\",\"listName\":7}",
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2863,7 +2873,7 @@
     ]
   },
   {
-    "name": "approved as shown: special characters in changed values",
+    "name": "plan as shown, list name as submitted: special characters in changed values",
     "answers": [
       "{\"decision\":\"approve\",\"instructions\":\"Use `code` <b> & 'quotes' \\\"too\\\" é\\n```\\nend\",\"outputSchema\":{\"title\":\"`a` <b>\"}}",
       "{\"decision\":\"approve\",\"listName\":\"R&D `list` <b> é\"}"
@@ -2893,7 +2903,7 @@
         "step": "create",
         "call": 0,
         "inputs": {
-          "listName": "CTOs"
+          "listName": "R&D `list` <b> é"
         }
       }
     ]
@@ -2903,7 +2913,7 @@
     "answers": [
       "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}},\"instructions\":\"Read the team page only.\"}",
       "{\"decision\":\"revise\",\"note\":\"again\"}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -2945,17 +2955,23 @@
             "type": "object"
           },
           "instructions": "",
-          "reviewAnswer": "{\"decision\":\"revise\",\"note\":\"again\"}"
+          "proposedName": "CTOs",
+          "previousMembers": [
+            {
+              "name": "A"
+            }
+          ],
+          "note": "again"
         }
       }
     ]
   },
   {
-    "name": "edits: a name in a list revise is not kept: the approve after it runs with the name shown",
+    "name": "a list revision keeps the typed name",
     "answers": [
       "{\"decision\":\"approve\"}",
       "{\"decision\":\"revise\",\"note\":\"again\",\"listName\":\"Renamed\"}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"Renamed\"}"
     ],
     "runs": [
       "propose",
@@ -2983,7 +2999,7 @@
         "step": "create",
         "call": 0,
         "inputs": {
-          "listName": "CTOs"
+          "listName": "Renamed"
         }
       }
     ]
@@ -2993,7 +3009,7 @@
     "answers": [
       "{\"decision\":\"revise\",\"note\":\"other pages\",\"seedUrls\":[\"https://example.test/ignored\"]}",
       "{\"decision\":\"approve\",\"seedUrls\":[\"https://example.test/edited-1\",\"https://example.test/edited-2\"],\"outputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}},\"instructions\":\"Read the team page only.\"}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -3069,7 +3085,7 @@
     "name": "form: both approves take the proposal and the list name exactly as shown",
     "answers": [
       "{\"decision\":\"approve\",\"note\":\"\"}",
-      "{\"decision\":\"approve\",\"note\":\"\"}"
+      "{\"decision\":\"approve\",\"note\":\"\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -3105,7 +3121,7 @@
     "name": "form: texts an answer still carries edit nothing: the approve takes the proposal as shown",
     "answers": [
       "{\"seedUrlsText\":\"https://example.test/other\",\"outputSchemaText\":\"{\\\"x\\\":1}\",\"listName\":\"Other\",\"decision\":\"approve\",\"note\":\"\"}",
-      "{\"decision\":\"approve\",\"note\":\"\"}"
+      "{\"decision\":\"approve\",\"note\":\"\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -3135,7 +3151,7 @@
     "answers": [
       "{\"decision\":\"revise\",\"note\":\"Only European companies\"}",
       "{\"decision\":\"approve\",\"note\":\"\"}",
-      "{\"decision\":\"approve\",\"note\":\"\"}"
+      "{\"decision\":\"approve\",\"note\":\"\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -3157,7 +3173,7 @@
     "answers": [
       "{\"decision\":\"approve\",\"note\":\"\"}",
       "{\"decision\":\"revise\",\"note\":\"Leave out the agencies\"}",
-      "{\"decision\":\"approve\",\"note\":\"\"}"
+      "{\"decision\":\"approve\",\"note\":\"\",\"listName\":\"CTOs\"}"
     ],
     "runs": [
       "propose",
@@ -3170,7 +3186,7 @@
     "note": {
       "step": "collect",
       "call": 1,
-      "input": "reviewAnswer",
+      "input": "note",
       "contains": "Leave out the agencies"
     }
   },

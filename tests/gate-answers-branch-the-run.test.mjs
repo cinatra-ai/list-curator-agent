@@ -11,8 +11,7 @@
 //     decision, and a BranchingNode routes the run on that decision;
 //   - reject ends the run: no path from the reject branch reaches the step the
 //     review guards;
-//   - revise returns the run to the step that proposes the values, with the
-//     answer (and the note in it) handed to that step;
+//   - revise returns the run to the step that proposes the values with the person's note;
 //   - approve, and only approve, reaches the guarded step;
 //   - a decision the branch does not know ends the run too, with its own
 //     closing message: the answer was not understood.
@@ -112,7 +111,7 @@ const GATES = [
     proposer: "collect",
     // The members create would write are shown to the parse step too: an approve is refused while they cannot be read.
     shown: ["listName", "candidateMembers", "cut"],
-    values: ["listName"],
+    values: ["listName", "keptName", "previousMembers", "note"],
     // An approval with no list name or with members that cannot be read asks the same review again (cinatra#5851).
     askedAgain: "list_gate",
   },
@@ -169,12 +168,12 @@ for (const gate of GATES) {
       expect(target(branch.id, "revise")).toBe(gate.proposer);
     });
 
-    it(`hands the answer, and the note in it, to ${gate.proposer}`, () => {
+    it(`hands the revision note to ${gate.proposer}`, () => {
       const node = review(gate.suffix);
       const edge = data.find(
         (e) =>
-          e.source_node.$component_ref === node.id &&
-          e.source_output === "userResponse" &&
+          e.source_node.$component_ref === (gate.proposer === "collect" ? "list_decision_parse" : node.id) &&
+          e.source_output === (gate.proposer === "collect" ? "note" : "userResponse") &&
           e.destination_node.$component_ref === gate.proposer,
       );
       expect(edge, `the ${gate.name}'s answer does not reach ${gate.proposer}`).toBeTruthy();
