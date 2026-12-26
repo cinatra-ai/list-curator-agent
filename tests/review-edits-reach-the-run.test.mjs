@@ -1,12 +1,5 @@
 // An edit made at a review reaches the step that uses it (issue 70).
 //
-// The measured defect: the scrape-plan review lets the person edit the
-// instructions, the output schema and the seed URLs, and the list review lets
-// the person edit the list name. The answer carried the edits, but `collect`
-// took its values from `propose` and `create` took the name from `start`, and
-// the parse steps returned only the verdict. So an edit changed nothing, and
-// nothing said so.
-//
 // tests/gate-answers-drive-the-run.test.mjs drives the edited approves through
 // the flow (the fixture's "edits:" scenarios name the values that `collect` and
 // `create` receive). These tests hold the shape that those runs rest on.
@@ -50,9 +43,9 @@ const WIRED = [
     parse: "schema_decision_parse",
     step: "collect",
     inputs: ["seedUrls", "outputSchema", "instructions"],
-    fallback: { seedUrls: [], outputSchema: {}, instructions: "" },
+    fallback: { seedUrls: [], outputSchema: {}, instructions: "", seedUrlsText: "", instructionsText: "", refusal: "" },
   },
-  { parse: "list_decision_parse", step: "create", inputs: ["listName"], fallback: { listName: "" } },
+  { parse: "list_decision_parse", step: "create", inputs: ["listName"], fallback: { listName: "", refusal: "" } },
 ];
 
 describe("the step behind a review takes its values from the answer", () => {
@@ -87,60 +80,49 @@ describe("the parse step gives a value for every output on a text it reads", () 
   for (const { parse, inputs, fallback } of WIRED) {
     it(`${parse} declares ${inputs.join(", ")} beside the verdict, each with a default`, () => {
       const node = refs[parse];
-      expect(Object.keys(node.output_values)).toEqual(["verdict", ...inputs]);
-      expect(node.outputs.map((o) => o.title)).toEqual(["verdict", ...inputs]);
-      for (const input of inputs) {
+      expect(Object.keys(node.output_values)).toEqual(["verdict", ...Object.keys(fallback)]);
+      expect(node.outputs.map((o) => o.title)).toEqual(["verdict", ...Object.keys(fallback)]);
+      for (const input of Object.keys(fallback)) {
         expect(node.outputs.find((o) => o.title === input).default).toEqual(fallback[input]);
       }
     });
   }
 
-  it("hands the wrap step the same values that the review showed", () => {
-    for (const field of ["seedUrls", "outputSchema"]) {
-      expect(sourcesOf("schema_answer_wrap", field)).toEqual([`propose.${field}`]);
-      // The review shows them as the texts schema_texts writes from the same proposal.
-      expect(sourcesOf("schema_texts_wrap", field)).toEqual([`propose.${field}`]);
-      expect(sourcesOf("schema_gate", `${field}Text`)).toEqual([`schema_texts.${field}Text`]);
+  it("uses proposal values as defaults even after a retry", () => {
+    for (const field of ["seedUrlsText", "instructionsText", "cut"]) {
+      expect(sourcesOf("schema_answer_wrap", field)).toEqual(["schema_texts." + field]);
     }
-    // The instructions propose gives are shown as a fact and handed to the parse step, which hands exactly them to
-    // collect on an approve (cinatra#5851).
-    expect(sourcesOf("schema_texts_wrap", "instructions")).toEqual(["propose.instructions"]);
-    expect(sourcesOf("schema_gate", "instructionsText")).toEqual(["schema_texts.instructionsText"]);
-    expect(sourcesOf("schema_answer_wrap", "instructions")).toEqual(["propose.instructions"]);
-    // Whether each review could show its values in full reaches its parse step, which refuses an approve otherwise.
-    expect(sourcesOf("schema_answer_wrap", "cut")).toEqual(["schema_texts.cut"]);
-    expect(sourcesOf("list_answer_wrap", "cut")).toEqual(["list_texts.cut"]);
-    // The list name is the run's own listName input when given, else the name collect proposed from propose's and
-    // the revise note; the review shows it and the parse step falls back to it, so create writes exactly the name
-    // shown (cinatra#5851).
-    expect(sourcesOf("list_texts_wrap", "listName")).toEqual(["start.listName"]);
-    expect(sourcesOf("list_texts_wrap", "proposedName")).toEqual(["collect.listName"]);
-    expect(sourcesOf("collect", "proposedName")).toEqual(["propose.listName"]);
-    expect(sourcesOf("list_gate", "listName")).toEqual(["list_texts.listName"]);
+    expect(sourcesOf("schema_answer_wrap", "outputSchema")).toEqual(["propose.outputSchema"]);
     expect(sourcesOf("list_answer_wrap", "listName")).toEqual(["list_texts.listName"]);
   });
 });
 
-describe("the review's input schema asks only for a decision and a note", () => {
-  const schemaOf = (id) => refs[id].metadata.cinatra.inputMessageSchema;
-
-  it("shows every value of the proposal and the collection as a read-only fact", () => {
-    for (const [gate, facts] of [
-      ["schema_gate", ["plan", "seedUrlsText", "outputSchemaText", "instructionsText", "problem"]],
-      ["list_gate", ["listName", "membersText", "failuresText", "dispatchedRunsText", "problem"]],
-    ]) {
-      const props = schemaOf(gate).properties;
-      for (const field of facts) expect(props[field]?.readOnly, `${gate}.${field} is read-only`).toBe(true);
-    }
-  });
-
-  it("asks for nothing else than the required decision and an optional note", () => {
-    for (const gate of ["schema_gate", "list_gate"]) {
-      const props = schemaOf(gate).properties;
-      const asked = Object.keys(props).filter((name) => props[name].readOnly !== true);
-      expect(asked, gate).toEqual(["decision", "note"]);
-      expect(props.decision["x-required"]).toBe(true);
-      expect(props.note["x-required"]).toBeUndefined();
-    }
-  });
+describe("review form fields", () => {
+  for (const [gate, editable, facts] of [
+    ["schema_gate", ["seedUrlsText", "instructionsText"], ["plan", "problem", "outputSchemaText", "refusal"]],
+    ["list_gate", ["listName"], ["membersText", "failuresText", "dispatchedRunsText", "problem", "refusal"]],
+  ]) {
+    it(`${gate} preloads optional edits and requires only the decision`, () => {
+      const { properties, required } = refs[gate].metadata.cinatra.inputMessageSchema;
+      expect(required).toEqual(["decision"]);
+      expect(properties.decision["x-required"]).toBe(true);
+      expect(properties.note["x-required"]).toBeUndefined();
+      expect(properties.refusal.title).toBe("Why the approval was refused");
+      for (const key of facts) expect(properties[key].readOnly).toBe(true);
+      for (const key of editable) {
+        const field = properties[key];
+        expect(field.type).toBe("string");
+        expect(field.readOnly).toBeUndefined();
+        expect(field["x-required"]).toBeUndefined();
+        const prefix = gate === "schema_gate" ? "schema" : "list";
+        expect(sourcesOf(gate, key)).toEqual([`${prefix}_texts.${key}`, `${prefix}_decision_parse.${key}`]);
+        if (key === "listName") {
+          expect(field["x-multiline"]).toBeUndefined();
+        } else {
+          expect(field["x-multiline"]).toBe(true);
+          expect(field.description).toContain(key === "seedUrlsText" ? "1900" : "2000");
+        }
+      }
+    });
+  }
 });
