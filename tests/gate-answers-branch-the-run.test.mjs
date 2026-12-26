@@ -100,7 +100,7 @@ const GATES = [
     guarded: "collect",
     proposer: "propose",
     // The proposal as shown, and whether the review could show it in full (an approve of a cut review is refused).
-    shown: ["seedUrls", "outputSchema", "instructions", "cut"],
+    shown: ["shown"],
     values: ["seedUrls", "outputSchema", "instructions"],
     // An approval of a proposal that cannot be read asks the same review again (cinatra#5851).
     askedAgain: "schema_gate",
@@ -207,8 +207,8 @@ describe("the decision step reads the parsed answer", () => {
     for (const gate of GATES) {
       const { wrap } = branchOf(review(gate.suffix).id);
       expect(wrap.inputs.map((i) => i.title)).toEqual(["answer", ...gate.shown]);
-      const shown = gate.shown.map((name) => `"${name}": ${written(name)}`).join(", ");
-      expect(wrap.template).toBe(`{"answer": ${written("answer")}, "shown": {${shown} } }`);
+      const shown = gate.shown[0] === "shown" ? written("shown") : `{${gate.shown.map((name) => `"${name}": ${written(name)}`).join(", ")} }`;
+      expect(wrap.template).toBe(`{"answer": ${written("answer")}, "shown": ${shown} }`);
     }
   });
 

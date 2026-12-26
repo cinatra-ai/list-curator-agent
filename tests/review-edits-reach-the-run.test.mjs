@@ -95,20 +95,22 @@ describe("the parse step gives a value for every output on a text it reads", () 
     });
   }
 
-  it("hands the wrap step the same values that the review showed", () => {
-    for (const field of ["seedUrls", "outputSchema"]) {
-      expect(sourcesOf("schema_answer_wrap", field)).toEqual([`propose.${field}`]);
-      // The review shows them as the texts schema_texts writes from the same proposal.
-      expect(sourcesOf("schema_texts_wrap", field)).toEqual([`propose.${field}`]);
-      expect(sourcesOf("schema_gate", `${field}Text`)).toEqual([`schema_texts.${field}Text`]);
+  it("routes each proposal value only through the review's cleaning step", () => {
+    for (const field of ["plan", "seedUrls", "outputSchema", "instructions"]) {
+      const destinations = edges
+        .filter((e) => e.source_node.$component_ref === "propose" && e.source_output === field)
+        .map((e) => `${e.destination_node.$component_ref}.${e.destination_input}`);
+      expect(destinations).toEqual([`schema_texts_wrap.${field}`]);
     }
-    // The instructions propose gives are shown as a fact and handed to the parse step, which hands exactly them to
-    // collect on an approve (cinatra#5851).
-    expect(sourcesOf("schema_texts_wrap", "instructions")).toEqual(["propose.instructions"]);
-    expect(sourcesOf("schema_gate", "instructionsText")).toEqual(["schema_texts.instructionsText"]);
-    expect(sourcesOf("schema_answer_wrap", "instructions")).toEqual(["propose.instructions"]);
-    // Whether each review could show its values in full reaches its parse step, which refuses an approve otherwise.
-    expect(sourcesOf("schema_answer_wrap", "cut")).toEqual(["schema_texts.cut"]);
+  });
+
+  it("hands the wrap step the same values that the review showed", () => {
+    for (const field of ["plan", "seedUrls", "outputSchema", "instructions"]) {
+      expect(sourcesOf("schema_texts_wrap", field)).toEqual([`propose.${field}`]);
+      const fact = field === "plan" ? field : `${field}Text`;
+      expect(sourcesOf("schema_gate", fact)).toEqual([`schema_texts.${fact}`]);
+    }
+    expect(sourcesOf("schema_answer_wrap", "shown")).toEqual(["schema_texts.shown"]);
     expect(sourcesOf("list_answer_wrap", "cut")).toEqual(["list_texts.cut"]);
     // The list name is the run's own listName input when given, else the name collect proposed from propose's and
     // the revise note; the review shows it and the parse step falls back to it, so create writes exactly the name

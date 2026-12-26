@@ -1,6 +1,8 @@
 # List Curator Agent
 
-Turn a natural-language ask like "Y Combinator W24 batch — get founder contacts" into a clean, reviewed CRM list. The agent proposes seed sources and a scrape plan, pauses for your approval (Gate 1), runs web scraping and company/contact discovery, then pauses again for a final review (Gate 2) before creating the list and adding members.
+Describe the accounts or contacts you want in a CRM list. Review the scrape plan at Gate 1 and the collected list at Gate 2 before creating it.
+
+Before showing a value, the agent removes characters that draw nothing of their own. It uses the cleaned value when you approve.
 
 **Install and configure:** publish to your Cinatra marketplace and install from the Extensions hub. Child agents are resolved at run time — no extra credentials needed beyond a connected workspace. Required input: `intent` (plain-language description). Optional: `seedUrls`, `targetMemberType` (`"contact"` or `"account"`, default `"contact"`), `listName`. Passing `"mixed"` as `targetMemberType` returns an error envelope immediately.
 

@@ -729,13 +729,11 @@ function EXPECTED_PROGRAM(snapshot) {
   const tail = 'if type == "object" and keys_unsorted == ["answer", "shown"] ';
   const at = program.indexOf(tail);
   if (snapshot.schemaText) {
-    // An approve is "invalid" unless the values collect would run with are readable: seed pages with at least one
-    // address, and a scrape schema that is one JSON object (cinatra#5851).
     return (
       program.slice(0, at) +
-      PLAN_DEFS.slice(STRICT_DEF.length) +
+      CHECKS_DEF +
       `(${program.slice(at)}) as $v ` +
-      '| if $v == "approve" and (.shown.cut == "yes" or (((seedsvalue | seedlist) and (schemavalue | type) == "object") | not)) then "invalid" else $v end'
+      '| if $v == "approve" and (.shown | problem != "") then "invalid" else $v end'
     );
   }
   if (snapshot.nameText) {
@@ -798,7 +796,20 @@ const WS_DEF = `def ws: "${WS_CLASS}"; `;
 const NONBLANK_DEF = String.raw`def nonblank: type == "string" and (test("\\A" + ws + "*\\z") | not); `;
 const SEEDLIST_DEF = 'def seedlist: type == "array" and length > 0 and all(.[]; nonblank); ';
 const PARSED_DEF = 'def parsed: if type == "string" then (strict | if length == 1 then .[0] else null end) else null end; ';
-const GIVEN_DEF = 'def given: (.answer | parsed) | if type == "object" and keys_unsorted == ["text", "attachments"] then (.text | parsed) else . end; ';
+const CLEAN_DEF = String.raw`def clean: if type == "string" then gsub("\r\n|[\\p{Zl}\\p{Zp}]"; "\n") | gsub("(?![\n\t])[\\p{Cc}\\p{Cf}\\p{Default_Ignorable_Code_Point}]"; "") else . end; def single: clean | if type == "string" then gsub("[\n\t]"; " ") else . end; `;
+const SCHEMA_DEF = String.raw`def schema: walk(if type == "object" then with_entries(.key |= clean) else clean end); `;
+const SEEDS_DEF = String.raw`def seeds: if type == "array" then map(single) else . end; `;
+const PROPOSAL_DEF = String.raw`def proposal: .plan |= clean | .instructions |= clean | .seedUrls |= seeds | .outputSchema |= schema; `;
+const TEXT_DEF = String.raw`def nonblank: type == "string" and test("\\S"); `;
+const UNITS_DEF = String.raw`def units: length + ([explode[] | select(. > 65535)] | length); `;
+const LIMITED_DEF = String.raw`def limited: if units > 2000 then (reduce (.[:1999] | explode[]) as $c ({n:0, out:[]}; .n += (if $c > 65535 then 2 else 1 end) | if .n <= 1999 then .out += [$c] else . end) | .out | implode) + "…" else . end; `;
+const SEED_CAP_DEF = String.raw`def capped: . as $lines | (reduce range(0; $lines | length) as $i ({out: [], n: -1, more: 0}; if .more == 0 and (.n + ($lines[$i] | units) + 1) <= 1900 then .out += [$lines[$i]] | .n += (($lines[$i] | units) + 1) else .more += 1 end)) | (.out | join("\n")) + (if .more > 0 then "\n… and \(.more) more" else "" end); `;
+const PLAN_CUT_DEF = String.raw`def cut: (.plan | type == "string" and units > 2000) or (.seedUrls | seedlist and (join("\n") | units > 1900)) or (.outputSchema | type == "object" and (tojson | units > 2000)) or (.instructions | type == "string" and units > 2000); `;
+const DISPLAY_DEF = String.raw`def displayname: (.listName | single | select(nonblank)) // (.proposedName | single | select(nonblank)) // ""; `;
+const GIVEN_DEF = 'def given: (.answer | parsed) | if type == "object" and keys_unsorted == ["text", "attachments"] then (.text | parsed) else . end';
+const PLAN_GIVEN_DEF = CLEAN_DEF + SCHEMA_DEF + SEEDS_DEF + GIVEN_DEF +
+  ' | if type == "object" then .seedUrls |= seeds | .outputSchema |= schema | .instructions |= clean else . end; ';
+const LIST_GIVEN_DEF = CLEAN_DEF + GIVEN_DEF + ' | if type == "object" and has("listName") then .listName |= single else . end; ';
 const SEEDSVALUE_DEF =
   'def seedsvalue: given as $g | if ($g | type) == "object" and ($g | has("seedUrls")) and ($g.seedUrls | seedlist) then $g.seedUrls ' +
   "else .shown.seedUrls end; ";
@@ -813,8 +824,8 @@ const NAMEBLANK_DEF =
   'def nameblank: given as $g | ($g | type) == "object" and ($g.listName | type) == "string" and ($g.listName | nonblank | not) and ' +
   '((($g | keys_unsorted) == ["type", "listName", "memberRefs", "memberCount", "snapshotAt"] and $g.type == "final-list") | not); ';
 const PLAN_DEFS =
-  STRICT_DEF + PARSED_DEF + GIVEN_DEF + WS_DEF + NONBLANK_DEF + SEEDLIST_DEF + SEEDSVALUE_DEF + SCHEMAVALUE_DEF;
-const LIST_DEFS = STRICT_DEF + PARSED_DEF + GIVEN_DEF + WS_DEF + NONBLANK_DEF + MEMBERLIST_DEF + NAMEVALUE_DEF + NAMEBLANK_DEF;
+  STRICT_DEF + PARSED_DEF + PLAN_GIVEN_DEF + WS_DEF + NONBLANK_DEF + SEEDLIST_DEF + SEEDSVALUE_DEF + SCHEMAVALUE_DEF;
+const LIST_DEFS = STRICT_DEF + PARSED_DEF + LIST_GIVEN_DEF + WS_DEF + NONBLANK_DEF + MEMBERLIST_DEF + NAMEVALUE_DEF + NAMEBLANK_DEF;
 
 // The twins of the shared checks.
 const WS_CHARS = "\t\n\u000b\f\r \u0085   -     　﻿";
@@ -869,7 +880,7 @@ const VALUES = {
     },
     instructions: {
       program:
-        STRICT_DEF + PARSED_DEF + GIVEN_DEF + WS_DEF + NONBLANK_DEF +
+        STRICT_DEF + PARSED_DEF + PLAN_GIVEN_DEF + WS_DEF + NONBLANK_DEF +
         'given as $g | if ($g | type) == "object" and ($g.instructions | nonblank) then $g.instructions ' +
         'else (.shown.instructions | if type == "string" then . else "" end) end',
       default: "",
@@ -880,7 +891,7 @@ const VALUES = {
   },
   list_decision_parse: {
     listName: {
-      program: STRICT_DEF + PARSED_DEF + GIVEN_DEF + WS_DEF + NONBLANK_DEF + NAMEVALUE_DEF + 'namevalue | if type == "string" then . else null end',
+      program: STRICT_DEF + PARSED_DEF + LIST_GIVEN_DEF + WS_DEF + NONBLANK_DEF + NAMEVALUE_DEF + 'namevalue | if type == "string" then . else null end',
       default: "",
       twin: (g, shown) => {
         const v = nameValue(g, shown);
@@ -978,8 +989,7 @@ function jqVerdict(wrapped, snapshot) {
   // A review that could not show its values in full approves nothing (cinatra#5851).
   if ((snapshot.schemaText || snapshot.nameText) && wrapped.shown?.cut === "yes") return "invalid";
   if (snapshot.schemaText) {
-    // An approve is "invalid" unless collect would run with seed pages and a scrape schema that pass the shared checks.
-    return isSeedList(seedsValue(g, wrapped.shown)) && isObject(schemaValue(g, wrapped.shown)) ? read : "invalid";
+    return planProblem(wrapped.shown ?? {}) ? "invalid" : read;
   }
   if (snapshot.nameText) {
     // An approve is "invalid" unless create would write a name that is not blank and members that are a list of records.
@@ -997,7 +1007,12 @@ function jqGiven(wrapped) {
   };
   const answer = parsed(wrapped.answer);
   const g = isObject(answer) && sameList(Object.keys(answer), ["text", "attachments"]) ? parsed(answer.text) : answer;
-  return isObject(g) ? g : null;
+  if (!isObject(g)) return null;
+  if (Object.hasOwn(g, "listName")) g.listName = single(g.listName);
+  if (Object.hasOwn(g, "seedUrls")) g.seedUrls = cleanSeeds(g.seedUrls);
+  if (Object.hasOwn(g, "outputSchema")) g.outputSchema = cleanSchema(g.outputSchema);
+  if (Object.hasOwn(g, "instructions")) g.instructions = clean(g.instructions);
+  return g;
 }
 
 /**
@@ -1061,12 +1076,12 @@ const CNTRL = /[\u0000-\u001f\u007f-\u009f]/g;
 const codePoints = (s) => Array.from(s);
 const mapCodes = (s, keep) => codePoints(s).map((c) => (keep(c.codePointAt(0)) ? c : " ")).join("");
 const shownInField = (s) => mapCodes(s, (n) => !((n < 32 && n !== 9 && n !== 10) || (n >= 127 && n <= 159)));
-const capped = (lines) => {
+const capped = (lines, seeds = false) => {
   const out = [];
-  let n = 0;
+  let n = seeds ? -1 : 0;
   let more = 0;
   for (const line of lines) {
-    const len = codePoints(line).length;
+    const len = seeds ? line.length : codePoints(line).length;
     if (more === 0 && n + len + 1 <= 1900) {
       out.push(line);
       n += len + 1;
@@ -1087,41 +1102,50 @@ const MEMBERS_SENTENCE = "The members could not be read, so this list cannot be 
 const NO_NAME_SENTENCE =
   "No list name was given and none was proposed, so this list cannot be created. Send it back for revision with a note asking for a name, or reject the run.";
 const oneLine = (s) => mapCodes(s, (n) => !(n < 32 || (n >= 127 && n <= 159) || n === 0x2028 || n === 0x2029));
-/** The plan as one text: every Unicode line break is a line break, any other control character a space. */
-const planText = (s) =>
-  codePoints(s.replace(/\r\n/g, "\n"))
-    .map((c) => {
-      const n = c.codePointAt(0);
-      if ([13, 11, 12, 133, 0x2028, 0x2029].includes(n)) return "\n";
-      return (n < 32 && n !== 10) || (n >= 127 && n <= 159) ? " " : c;
-    })
-    .join("");
-const cut2000 = (s) => {
-  const cps = codePoints(s);
-  return cps.length > 2000 ? cps.slice(0, 1999).join("") + "…" : s;
-};
-
-// A field shows at most 2000 characters. A value that an approve acts on is never approved cut (cinatra#5851): the
-// review then shows it cut, says so, and its parse step refuses an approve (the `cut` output is "yes").
-const ASTEXT_DEF =
-  'def astext: (if type == "string" then gsub("\\r\\n"; "\\n") else "" end) | explode | ' +
-  "map(if . == 13 or . == 11 or . == 12 or . == 133 or . == 8232 or . == 8233 then 10 elif (. < 32 and . != 10) or (. >= 127 and . <= 159) then 32 else . end) | implode; ";
+const clean = (s) => typeof s === "string"
+  ? s.replace(/\r\n|[\p{Zl}\p{Zp}]/gu, "\n").replace(/(?![\n\t])[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, "")
+  : s;
+const single = (s) => typeof s === "string" ? clean(s).replace(/[\n\t]/g, " ") : s;
+const cleanSeeds = (v) => Array.isArray(v) ? v.map(single) : v;
+function cleanSchema(v) {
+  if (Array.isArray(v)) return v.map(cleanSchema);
+  if (isObject(v)) return Object.fromEntries(Object.entries(v).map(([key, value]) => [clean(key), cleanSchema(value)]));
+  return clean(v);
+}
+const proposal = (x) => ({
+  plan: clean(x.plan), seedUrls: cleanSeeds(x.seedUrls), outputSchema: cleanSchema(x.outputSchema), instructions: clean(x.instructions),
+});
+const displayName = (x) => [x.listName, x.proposedName].map(single).find(isNonBlank) ?? "";
+const limited = (s) => s.length > 2000 ? s.slice(0, 1999).replace(/[\ud800-\udbff]$/, "") + "…" : s;
 const FITS_DEF = "def fits: (map(length + 1) | add // 0) <= 1900; ";
-const PLAN_CUT_DEF =
-  'def cut: (.seedUrls | seedlist and (map(oneline) | fits | not)) or (.outputSchema | type == "object" and (tojson | oneline | length) > 2000) or ' +
-  "(.instructions | astext | length > 2000); ";
 const MEMBERLABEL_DEF = String.raw`def memberlabel($i): . as $r | ([names[] as $n | ($r | to_entries[] | select((.key | ascii_downcase | gsub("[ _-]"; "")) == $n and (.value | nonblank)) | .value)] | .[0]) // "Member \($i + 1)"; `;
 const LIST_CUT_DEF = "def cut: .candidateMembers | memberlist and ([range(0; length) as $i | .[$i] | memberlabel($i) | oneline] | fits | not); ";
+const PLAN_SENTENCE = "The plan could not be read, so it cannot be approved. Send it back for revision with a note, or reject the run.";
+const INSTRUCTIONS_SENTENCE = "The proposed instructions could not be read, so the plan cannot be approved. Send it back for revision with a note, or reject the run.";
 const PLAN_CUT_SENTENCE =
-  "The proposal is too long to show here in full, so the plan cannot be approved. Send it back for revision with a note asking for fewer seed pages, a shorter scrape schema or shorter instructions, or reject the run.";
+  "The proposal is too long to show here in full, so the plan cannot be approved. Send it back for revision with a note asking for a shorter plan text, fewer seed pages, a shorter scrape schema or shorter instructions, or reject the run.";
+const LIMITS_DEF = TEXT_DEF + SEEDLIST_DEF + UNITS_DEF + PLAN_CUT_DEF;
+const CHECKS_DEF = LIMITS_DEF +
+  `def problem: [if (.plan | nonblank) then empty else "${PLAN_SENTENCE}" end, ` +
+  `if (.seedUrls | seedlist) then empty else "${SEEDS_SENTENCE}" end, ` +
+  `if (.outputSchema | type == "object") then empty else "${SCHEMA_SENTENCE}" end, ` +
+  `if (.instructions | type == "string") then empty else "${INSTRUCTIONS_SENTENCE}" end, ` +
+  `if .cut == "yes" or cut then "${PLAN_CUT_SENTENCE}" else empty end] | join(" "); `;
 const MEMBERS_CUT_SENTENCE =
   "The members are too many to show here in full, so this list cannot be created. Send it back for revision with a note asking for a smaller list, or reject the run.";
 const fits = (lines) => lines.reduce((n, line) => n + codePoints(line).length + 1, 0) <= 1900;
-const instructionsText = (x) => planText(typeof x.instructions === "string" ? x.instructions : "");
 const planCut = (x) =>
-  (isSeedList(x.seedUrls) && !fits(x.seedUrls.map(oneLine))) ||
-  (isObject(x.outputSchema) && codePoints(oneLine(JSON.stringify(x.outputSchema))).length > 2000) ||
-  codePoints(instructionsText(x)).length > 2000;
+  (typeof x.plan === "string" && x.plan.length > 2000) ||
+  (isSeedList(x.seedUrls) && x.seedUrls.join("\n").length > 1900) ||
+  (isObject(x.outputSchema) && JSON.stringify(x.outputSchema).length > 2000) ||
+  (typeof x.instructions === "string" && x.instructions.length > 2000);
+const planProblem = (x) => [
+  !isNonBlank(x.plan) && PLAN_SENTENCE,
+  !isSeedList(x.seedUrls) && SEEDS_SENTENCE,
+  !isObject(x.outputSchema) && SCHEMA_SENTENCE,
+  typeof x.instructions !== "string" && INSTRUCTIONS_SENTENCE,
+  (x.cut === "yes" || planCut(x)) && PLAN_CUT_SENTENCE,
+].filter(Boolean).join(" ");
 const memberLabel = (r, i) => {
   for (const name of MEMBER_NAMES) {
     for (const [k, v] of Object.entries(r)) {
@@ -1133,77 +1157,60 @@ const memberLabel = (r, i) => {
 const listCut = (x) => isMemberList(x.candidateMembers) && !fits(x.candidateMembers.map((r, i) => oneLine(memberLabel(r, i))));
 
 const TEXT_STEPS = {
-  // The plan review's facts: the proposal as propose gave it, never a text the person wrote.
   schema_texts: {
     plan: {
       default: "",
-      program:
-        '(.plan | if type == "string" then gsub("\\r\\n"; "\\n") else "The plan could not be read." end) | explode | ' +
-        "map(if . == 13 or . == 11 or . == 12 or . == 133 or . == 8232 or . == 8233 then 10 elif (. < 32 and . != 10) or (. >= 127 and . <= 159) then 32 else . end) | " +
-        'implode | if length > 2000 then .[0:1999] + "…" else . end',
-      twin: (x) => cut2000(planText(typeof x.plan === "string" ? x.plan : "The plan could not be read.")),
+      program: CLEAN_DEF + TEXT_DEF + UNITS_DEF + LIMITED_DEF +
+        '.plan | clean | if nonblank then limited else "The plan could not be read." end',
+      twin: (x) => isNonBlank(x.plan) ? limited(x.plan) : "The plan could not be read.",
     },
-    // The proposal's seed pages, one per line, when they pass the seed check; else nothing, and the review says why.
     seedUrlsText: {
       default: "",
-      program: WS_DEF + NONBLANK_DEF + SEEDLIST_DEF + ONELINE_DEF + CAPPED_DEF + '.seedUrls | if seedlist then (map(oneline) | capped) else "" end',
-      twin: (x) => (isSeedList(x.seedUrls) ? capped(x.seedUrls.map(oneLine)) : ""),
+      program: CLEAN_DEF + SEEDS_DEF + TEXT_DEF + SEEDLIST_DEF + UNITS_DEF + SEED_CAP_DEF +
+        '.seedUrls | seeds | if seedlist then capped else "" end',
+      twin: (x) => isSeedList(x.seedUrls) ? capped(x.seedUrls, true) : "",
     },
-    // The proposal's scrape schema as JSON text on one line when it is one object; else nothing, and the review says why.
     outputSchemaText: {
       default: "",
-      program: ONELINE_DEF + '.outputSchema | if type == "object" then (tojson | oneline | if length > 2000 then .[0:1999] + "…" else . end) else "" end',
-      twin: (x) => (isObject(x.outputSchema) ? cut2000(oneLine(JSON.stringify(x.outputSchema))) : ""),
+      program: CLEAN_DEF + SCHEMA_DEF + UNITS_DEF + LIMITED_DEF +
+        '.outputSchema | schema | if type == "object" then tojson | limited else "" end',
+      twin: (x) => isObject(x.outputSchema) ? limited(JSON.stringify(x.outputSchema)) : "",
     },
-    // The instructions for the scrape, written as the plan is (an approve hands exactly them to collect).
     instructionsText: {
       default: "",
-      program: ASTEXT_DEF + '.instructions | astext | if length > 2000 then .[0:1999] + "…" else . end',
-      twin: (x) => cut2000(instructionsText(x)),
+      program: CLEAN_DEF + UNITS_DEF + LIMITED_DEF +
+        '.instructions | clean | if type == "string" then limited else "" end',
+      twin: (x) => typeof x.instructions === "string" ? limited(x.instructions) : "",
     },
-    // "yes" when the seed pages, the scrape schema or the instructions do not fit on the review in full.
-    cut: {
-      default: "",
-      program: WS_DEF + NONBLANK_DEF + SEEDLIST_DEF + ONELINE_DEF + ASTEXT_DEF + FITS_DEF + PLAN_CUT_DEF + 'if cut then "yes" else "" end',
-      twin: (x) => (planCut(x) ? "yes" : ""),
-    },
-    // Why the plan cannot be approved: the same checks as the parse step's, of the proposal it would take.
     problem: {
       default: "",
-      program:
-        WS_DEF + NONBLANK_DEF + SEEDLIST_DEF + ONELINE_DEF + ASTEXT_DEF + FITS_DEF + PLAN_CUT_DEF +
-        `[if (.seedUrls | seedlist) then empty else "${SEEDS_SENTENCE}" end, if (.outputSchema | type) == "object" then empty else "${SCHEMA_SENTENCE}" end, ` +
-        `if cut then "${PLAN_CUT_SENTENCE}" else empty end] | join(" ")`,
-      twin: (x) =>
-        [
-          ...(isSeedList(x.seedUrls) ? [] : [SEEDS_SENTENCE]),
-          ...(isObject(x.outputSchema) ? [] : [SCHEMA_SENTENCE]),
-          ...(planCut(x) ? [PLAN_CUT_SENTENCE] : []),
-        ].join(" "),
+      program: CLEAN_DEF + SCHEMA_DEF + SEEDS_DEF + PROPOSAL_DEF + CHECKS_DEF + "proposal | problem",
+      twin: planProblem,
+    },
+    shown: {
+      default: {},
+      program: CLEAN_DEF + SCHEMA_DEF + SEEDS_DEF + PROPOSAL_DEF + LIMITS_DEF + 'proposal | .cut = (if cut then "yes" else "" end)',
+      twin: (x) => ({ ...x, cut: planCut(x) ? "yes" : "" }),
     },
   },
-  // The list review's facts: the collection as collect gave it, and the name create writes.
   list_texts: {
-    // The run's own listName input when it is given, else the name propose proposed.
     listName: {
       default: "",
-      program:
-        WS_DEF + NONBLANK_DEF + ONELINE_DEF +
-        '(if (.listName | nonblank) then .listName elif (.proposedName | nonblank) then .proposedName else "" end) | oneline',
-      twin: (x) => oneLine(isNonBlank(x.listName) ? x.listName : isNonBlank(x.proposedName) ? x.proposedName : ""),
+      program: WS_DEF + NONBLANK_DEF + CLEAN_DEF + DISPLAY_DEF + "displayname",
+      twin: displayName,
     },
     // Why the list cannot be created: the same checks as the parse step's, of the list it would create.
     problem: {
       default: "",
       program:
-        WS_DEF + NONBLANK_DEF + MEMBERLIST_DEF + ONELINE_DEF + NAMES_DEF + MEMBERLABEL_DEF + FITS_DEF + LIST_CUT_DEF +
+        WS_DEF + NONBLANK_DEF + MEMBERLIST_DEF + ONELINE_DEF + NAMES_DEF + MEMBERLABEL_DEF + FITS_DEF + LIST_CUT_DEF + CLEAN_DEF + DISPLAY_DEF +
         `[if (.candidateMembers | memberlist) then empty else "${MEMBERS_SENTENCE}" end, ` +
-        `if (.listName | nonblank) or (.proposedName | nonblank) then empty else "${NO_NAME_SENTENCE}" end, ` +
+        `if (displayname | nonblank) then empty else "${NO_NAME_SENTENCE}" end, ` +
         `if cut then "${MEMBERS_CUT_SENTENCE}" else empty end] | join(" ")`,
       twin: (x) =>
         [
           ...(isMemberList(x.candidateMembers) ? [] : [MEMBERS_SENTENCE]),
-          ...(isNonBlank(x.listName) || isNonBlank(x.proposedName) ? [] : [NO_NAME_SENTENCE]),
+          ...(isNonBlank(displayName(x)) ? [] : [NO_NAME_SENTENCE]),
           ...(listCut(x) ? [MEMBERS_CUT_SENTENCE] : []),
         ].join(" "),
     },
@@ -1278,7 +1285,8 @@ function textsLikeTheStep(node, text) {
   if (!sameList(declared, expected)) throw new Error(`${node.id}: only its outputs, each with its default, are followed`);
   if (text.includes("```")) throw new Error(`${node.id}: the extractor would split this text on a code fence`);
   if (strictParse(text).length !== 1) throw new Error(`${node.id}: the extractor would repair this text`);
-  const x = jqStrings(JSON.parse(text));
+  const raw = jqStrings(JSON.parse(text));
+  const x = node.id === "schema_texts" ? proposal(raw) : raw;
   return Object.fromEntries(names.map((n) => [n, outputs[n].twin(x)]));
 }
 
@@ -1480,6 +1488,76 @@ describe("the answers at the reviews drive the run", () => {
 describe("the reviews show the proposal and the collection as read-only facts (cinatra#5851)", () => {
   const approve = '{"decision":"approve","note":""}';
 
+  for (const [label, raw, multiline, single] of [
+    ["control", "\u0001", "", ""],
+    ["format", "\u202e", "", ""],
+    ["joiner", "\u200d", "", ""],
+    ["joiner on its own line", "Valid\n\u200d\n", "Valid\n\n", "Valid  "],
+    ["variation selector", "\ufe0f", "", ""],
+    ["tag", "\u{E0041}", "", ""],
+    ["filler", "\u3164", "", ""],
+    ["joined emoji", "👩\u200d💻", "👩💻", "👩💻"],
+    ["line breaks and tab", "a\r\nb\u2028c\u2029d\te\rf", "a\nb\nc\nd\tef", "a b c d ef"],
+  ]) {
+    it("shows the cleaned proposal and collects the values shown: " + label, () => {
+      const schema = (text) => ({ nested: [{ [text]: text }, false, 3, null] });
+      const propose = {
+        ...CANNED.propose, plan: "Plan " + raw, seedUrls: ["a", "b" + raw],
+        instructions: raw, outputSchema: schema(raw),
+      };
+      const result = runFlow([approve], oas, { ...CANNED, propose });
+      const shown = result.pauses[0].inputs;
+      expect(shown).toEqual({
+        plan: "Plan " + multiline, seedUrlsText: "a\nb" + single,
+        instructionsText: multiline, outputSchemaText: JSON.stringify(schema(multiline)), problem: "",
+      });
+      expect(result.calls[1].step).toBe("collect");
+      const expected = {
+        seedUrls: shown.seedUrlsText.split("\n"), outputSchema: JSON.parse(shown.outputSchemaText), instructions: shown.instructionsText,
+      };
+      expect(result.calls[1].inputs).toMatchObject(expected);
+      expect(result.calls[1].inputs).not.toHaveProperty("plan");
+
+      // Older approvals can carry their own values under the original keys.
+      const { seedUrls, outputSchema, instructions } = propose;
+      const answer = JSON.stringify({ decision: "approve", seedUrls, outputSchema, instructions });
+      expect(runFlow([answer]).calls[1].inputs).toMatchObject(expected);
+    });
+
+    it("uses the cleaned list name from collection, run input or answer: " + label, () => {
+      const name = "A" + raw + "B";
+      const expected = "A" + single + "B";
+      for (const [listName, collected] of [["", name], [name, "Other"]]) {
+        const canned = { ...CANNED, collect: { ...CANNED.collect, listName: collected } };
+        const result = runFlow([approve, approve], oas, canned, { ...START_INPUTS, listName });
+        const shown = result.pauses[1].inputs.listName;
+        expect(shown).toBe(expected);
+        expect(result.calls[2].inputs.listName).toBe(shown);
+      }
+      const answer = JSON.stringify({ decision: "approve", listName: name });
+      const result = runFlow([approve, answer], oas, CANNED, { ...START_INPUTS, listName: expected });
+      expect(result.calls[2].inputs.listName).toBe(result.pauses[1].inputs.listName);
+      expect(runFlow([approve, answer]).calls[2].inputs.listName).toBe(expected);
+    });
+
+    if (!single) {
+      it("refuses required values left empty after cleaning: " + label, () => {
+        for (const [fields, problem] of [[{ plan: raw }, PLAN_SENTENCE], [{ seedUrls: ["a", raw] }, SEEDS_SENTENCE]]) {
+          const result = runFlow([approve], oas, { ...CANNED, propose: { ...CANNED.propose, ...fields } });
+          expect(result.pauses[0].inputs.problem).toBe(problem);
+          expect(result.pausedAt).toBe("schema_gate");
+          expect(result.calls.map((c) => c.step)).toEqual(["propose"]);
+        }
+        const canned = { ...CANNED, collect: { ...CANNED.collect, listName: raw } };
+        const blank = runFlow([approve, approve], oas, canned, { ...START_INPUTS, listName: "" });
+        expect(blank.pauses[1].inputs).toMatchObject({ listName: "", problem: NO_NAME_SENTENCE });
+        expect(blank.pausedAt).toBe("list_gate");
+        const answer = JSON.stringify({ decision: "approve", listName: raw });
+        expect(runFlow([approve, answer]).pausedAt).toBe("list_gate");
+      });
+    }
+  }
+
   it("shows the proposal as the plan review's facts, with no sentence when it can be read", () => {
     const proposal = {
       seedUrls: ["https://example.test/z", "https://example.test/y"],
@@ -1494,7 +1572,7 @@ describe("the reviews show the proposal and the collection as read-only facts (c
       seedUrlsText: "https://example.test/z\nhttps://example.test/y",
       outputSchemaText: '{"type":"object","title":"z"}',
       instructionsText: "Wait for the page\nto render",
-      plan: "first line\nsecond\nthird end",
+      plan: "first line\nsecond\nthirdend",
       problem: "",
     });
   });
@@ -1525,7 +1603,7 @@ describe("the reviews show the proposal and the collection as read-only facts (c
       outputSchemaText: "",
       instructionsText: "",
       plan: "The plan could not be read.",
-      problem: `${SEEDS_SENTENCE} ${SCHEMA_SENTENCE}`,
+      problem: `${PLAN_SENTENCE} ${SEEDS_SENTENCE} ${SCHEMA_SENTENCE} ${INSTRUCTIONS_SENTENCE}`,
     });
     // The approve is refused and the same review is asked again, with the same facts and the sentence.
     expect(first.pauses.map((p) => p.step)).toEqual(["schema_gate", "schema_gate"]);
@@ -1592,12 +1670,16 @@ describe("the reviews show the proposal and the collection as read-only facts (c
     const longSeeds = Array.from({ length: 120 }, (_, i) => `https://example.test/page-${String(i).padStart(3, "0")}`);
     const longSchema = { type: "object", properties: Object.fromEntries(Array.from({ length: 120 }, (_, i) => [`field_${i}`, { type: "string" }])) };
     const longInstructions = "Read each page slowly. ".repeat(100);
-    for (const proposal of [{ seedUrls: longSeeds }, { outputSchema: longSchema }, { instructions: longInstructions }]) {
+    const wide = "😀".repeat(1001);
+    for (const proposal of [
+      { plan: wide }, { seedUrls: ["😀".repeat(951)] }, { instructions: wide }, { outputSchema: { title: wide } },
+      { seedUrls: longSeeds }, { outputSchema: longSchema }, { instructions: longInstructions },
+    ]) {
       const canned = { ...CANNED, propose: { ...CANNED.propose, ...proposal } };
       const result = runFlow([approve, approve], oas, canned);
       expect(result.pauses.map((p) => p.step), JSON.stringify(Object.keys(proposal))).toEqual(["schema_gate", "schema_gate", "schema_gate"]);
       expect(result.pauses[0].inputs.problem).toBe(PLAN_CUT_SENTENCE);
-      for (const fact of Object.values(result.pauses[0].inputs)) expect(codePoints(fact).length).toBeLessThanOrEqual(2000);
+      for (const fact of Object.values(result.pauses[0].inputs)) expect(fact.length).toBeLessThanOrEqual(2000);
       expect(result.calls.map((c) => c.step)).toEqual(["propose"]);
       expect(runFlow(['{"decision":"reject"}'], oas, canned).messages.map((m) => m.id)).toEqual(["schema_declined"]);
     }
@@ -1643,7 +1725,7 @@ describe("the reviews show the proposal and the collection as read-only facts (c
       expect(result.pauses[1].inputs.dispatchedRunsText).toBe("run r-1\nweb-scrape — completed — run r-2\nRun 3");
     });
 
-    it("no value shows as two lines: every Unicode line break inside a value becomes a space", () => {
+    it("no seed page or list entry shows as two lines", () => {
       const breaks = [0x2028, 0x2029, 0x85, 0x0d, 0x0b, 0x0c].map((n) => String.fromCodePoint(n));
       const collected = {
         candidateMembers: breaks.map((b) => ({ name: `A${b}B` })),
@@ -1784,8 +1866,8 @@ describe("the template reader of the step trace", () => {
       '{"b": ["x\\u003c", 1, true, false, null], "a": {"d": "`\\u00e9", "c": {}}}',
     );
     expect(
-      renderTemplate(refs.schema_answer_wrap.template, { answer: "{}", seedUrls: ["u`"], outputSchema: { title: "`" }, instructions: "i`", cut: "yes" }),
-    ).toBe('{"answer": "{}", "shown": {"seedUrls": ["u\\u0060"], "outputSchema": {"title": "\\u0060"}, "instructions": "i\\u0060", "cut": "yes" } }');
+      renderTemplate(refs.schema_answer_wrap.template, { answer: "{}", shown: { seedUrls: ["u`"], outputSchema: { title: "`" }, instructions: "i`", cut: "yes" } }),
+    ).toBe('{"answer": "{}", "shown": {"seedUrls": ["u\\u0060"], "outputSchema": {"title": "\\u0060"}, "instructions": "i\\u0060", "cut": "yes"} }');
   });
 
   it("refuses a constant name as an assignment target", () => {
