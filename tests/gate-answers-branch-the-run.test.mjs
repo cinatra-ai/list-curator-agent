@@ -100,8 +100,8 @@ const GATES = [
     guarded: "collect",
     proposer: "propose",
     // The proposal as shown, and whether the review could show it in full (an approve of a cut review is refused).
-    shown: ["seedUrls", "outputSchema", "instructions", "cut", "plan"],
-    values: ["seedUrls", "outputSchema", "instructions", "refusal"],
+    shown: ["seedUrls", "outputSchema", "instructions", "cut", "plan", "listName"],
+    values: ["seedUrls", "outputSchema", "instructions", "refusal", "listName"],
     // An approval of a proposal that cannot be read asks the same review again (cinatra#5851).
     askedAgain: "schema_gate",
   },

@@ -7,7 +7,7 @@
 // reader refuses most constructs it does not read (the reader's contract below
 // lists what it reads, refuses and ignores), so that a change it cannot follow
 // fails here instead of passing:
-//   - an ApiNode is recorded with its inputs and returns fixed outputs; no
+//   - an ApiNode is recorded with its inputs and returns canned outputs; no
 //     request is sent;
 //   - an InputMessageNode takes the next answer as its `userResponse`, and the
 //     run pauses there when no answer is left;
@@ -722,7 +722,7 @@ const INSTRUCTIONS_SENTENCE = "The proposed instructions could not be read, so t
 const MEMBERS_SENTENCE = "The members could not be read, so this list cannot be created. Send it back for revision with a note, or reject the run.";
 const NO_NAME_SENTENCE = "Enter a list name before approving.";
 const PLAN_CUT_SENTENCE =
-  "The proposal is too long to show here in full, so the plan cannot be approved. Send it back for revision with a note asking for a shorter plan text, fewer seed pages, a shorter scrape schema or shorter instructions, or reject the run.";
+  "The proposal is too long to show here in full, so the plan cannot be approved. Send it back for revision with a note asking for a shorter plan text, a shorter list name, fewer seed pages, a shorter scrape schema or shorter instructions, or reject the run.";
 const MEMBERS_CUT_SENTENCE =
   "The members are too many to show here in full, so this list cannot be created. Send it back for revision with a note asking for a smaller list, or reject the run.";
 // ---------------------------------------------------------------------------
@@ -740,10 +740,30 @@ const START_INPUTS = {
   cinatra_run_id: "run-1",
 };
 
-// A step's fixed outputs, or a function of its inputs and of how many times it ran before (0 for its first run).
+// Model the name requests used in the fixtures. Only a revision reaches
+// these steps with an answer, either directly or in an attachment envelope.
+function requestedName(answer) {
+  if (!answer) return;
+  const outer = JSON.parse(answer);
+  const review = Array.isArray(outer.attachments) ? JSON.parse(outer.text) : outer;
+  return review.note?.match(/^Name it (.+)$/i)?.[1] || review.listName;
+}
+
+const derivedName = (intent) => intent.replace(/^find /i, "").slice(0, 80);
 const CANNED = {
-  propose: { seedUrls: ["https://example.test/a"], outputSchema: { type: "object" }, plan: "p", listName: "Proposed list", instructions: "" },
-  collect: { candidateMembers: [{ name: "A" }], dispatchedRuns: [], failures: [], listName: "Proposed list" },
+  propose(inputs) {
+    const previous = inputs.previousProposal && JSON.parse(inputs.previousProposal);
+    const proposal = previous || {
+      seedUrls: inputs.seedUrls.length ? inputs.seedUrls : ["https://example.test/a"],
+      outputSchema: { type: "object" }, plan: "p", instructions: "",
+    };
+    const listName = requestedName(inputs.reviewAnswer) || (previous?.listName ?? (inputs.listName || derivedName(inputs.intent)));
+    return { ...proposal, listName };
+  },
+  collect(inputs) {
+    const listName = requestedName(inputs.reviewAnswer) || inputs.proposedName || derivedName(inputs.intent);
+    return { candidateMembers: [{ name: "A" }], dispatchedRuns: [], failures: [], listName };
+  },
   create: { listId: "L1", memberCount: 1, accountsCreated: 0, contactsCreated: 1, failures: [], summary: "s" },
 };
 
@@ -909,6 +929,9 @@ describe("the answers at the reviews drive the run", () => {
         expect(call, `${scenario.note.step} runs again`).toBeTruthy();
         expect(String(call.inputs[scenario.note.input])).toContain(scenario.note.contains);
       }
+      if (scenario.shownNames) {
+        expect(result.pauses.filter((p) => p.step === "list_gate").map((p) => p.inputs.listName)).toEqual(scenario.shownNames);
+      }
       if (scenario.receives) {
         const received = scenario.receives.map((want) => {
           const inputs = result.calls.filter((c) => c.step === want.step)[want.call]?.inputs ?? {};
@@ -927,25 +950,28 @@ describe("the reviews show the proposal and the collection in review forms", () 
     const proposal = {
       seedUrls: ["https://example.test/z", "https://example.test/y"],
       outputSchema: { type: "object", title: "z" },
-      plan: "first line\r\nsecond third\u0007end",
+      plan: "first line\r\nsecond\nthird\tend",
       listName: "",
       instructions: "Wait for the page\r\nto render",
     };
     const result = runFlow([], oas, { ...CANNED, propose: proposal });
     expect(result.pausedAt).toBe("schema_gate");
     expect(result.pauses[0].inputs).toEqual({
+      listNameText: "",
       seedUrlsText: "https://example.test/z\nhttps://example.test/y",
       outputSchemaText: '{"type":"object","title":"z"}',
       instructionsText: "Wait for the page\nto render",
-      plan: "first line\nsecond\nthird end",
+      plan: "first line\nsecond\nthird\tend",
       refusal: "",
       problem: "",
     });
   });
 
+  const initialProposal = CANNED.propose(START_INPUTS);
+  const initialCollection = CANNED.collect({ ...START_INPUTS, proposedName: initialProposal.listName });
   const edit = (values) => JSON.stringify({ decision: "approve", ...values });
-  const plan = (values) => ({ ...CANNED, propose: { ...CANNED.propose, ...values } });
-  const list = (values) => ({ ...CANNED, collect: { ...CANNED.collect, ...values } });
+  const plan = (values) => ({ ...CANNED, propose: { ...initialProposal, ...values } });
+  const list = (values) => ({ ...CANNED, collect: { ...initialCollection, ...values } });
   const approvals = [approve, '{"approved":true}', "[Approved by operator]"].flatMap((text) => [
     text, JSON.stringify({ text, attachments: [] }),
   ]);
@@ -965,6 +991,25 @@ describe("the reviews show the proposal and the collection in review forms", () 
       });
     }
   }
+
+  it("treats invisible list names and edits as blank", () => {
+    for (const listName of ["\u200b", " \u200c\u200d "]) {
+      const blank = runFlow([approve, edit({ listName })], oas, list({ listName }), { ...START_INPUTS, listName: "" });
+      expect(blank.pauses[1].inputs).toMatchObject({ listName: "", problem: NO_NAME_SENTENCE });
+      expect(blank.pauses[2].inputs).toMatchObject({ listName: "", refusal: NO_NAME_SENTENCE });
+      const kept = runFlow([approve, edit({ listName })], oas, list({ listName: "Keep" }));
+      expect(kept.calls[2].inputs.listName).toBe("Keep");
+    }
+  });
+
+  it("cleans proposed and edited list names alike while keeping visible joined text", () => {
+    const listName = "A\u200bB\u202eC\u2028D\u2029E\u0085F\u200cG👩\u200d💻";
+    const clean = "A B C D E F\u200cG👩\u200d💻";
+    const proposed = runFlow([approve, approve], oas, list({ listName }));
+    expect(proposed.pauses[1].inputs.listName).toBe(clean);
+    expect(proposed.calls[2].inputs.listName).toBe(clean);
+    expect(runFlow([approve, edit({ listName })], oas).calls[2].inputs.listName).toBe(clean);
+  });
 
   it("refuses blank edits when no list name is shown", () => {
     for (const blank of ["", " \t\u3000"]) {
@@ -1008,7 +1053,7 @@ describe("the reviews show the proposal and the collection in review forms", () 
           ["new\nname", "new name", ""],
           [undefined, shown, shown ? "" : NO_NAME_SENTENCE],
           [" ", shown, shown ? "" : NO_NAME_SENTENCE],
-          ["\u0001", " ", NO_NAME_SENTENCE],
+          ["\u0001", shown, shown ? "" : NO_NAME_SENTENCE],
           [long, shown, limit],
         ]) {
           const result = runFlow([approve, ...history, edit({ listName })], oas, list(proposal));
@@ -1026,6 +1071,50 @@ describe("the reviews show the proposal and the collection in review forms", () 
     }
   });
 
+  it("uses the same proposal checks on the form and in both approval filters", () => {
+    // Each extractor output runs as a standalone jq program.
+    const definition = refs.schema_texts.output_values.problem.replace(/problem$/, "");
+    expect(definition).toContain("def problem:");
+    for (const key of ["verdict", "refusal"]) {
+      expect(refs.schema_decision_parse.output_values[key]).toContain(definition);
+    }
+  });
+
+  for (const field of ["plan", "instructions", "listName", "seedUrls", "outputSchema"]) {
+    it("blocks undrawn characters in " + field + " on the form and at approval", () => {
+      const bad = ["\u200b", "a\u202eb", "a\u2028b", "a\u2029b", "a\u0085b"];
+      // JSON escapes C0 controls. The escape itself is visible.
+      if (field !== "outputSchema") bad.push("\u0001", "a\rb");
+      if (field === "listName" || field === "seedUrls") bad.push("a\tb", "a\nb", "a\r\nb");
+      if (field !== "outputSchema") bad.push("\u200c", "\u200d", " \u200c\u200d ");
+      for (const text of bad) {
+        const value = field === "seedUrls" ? [text] : field === "outputSchema" ? { title: text } : text;
+        const shown = { ...initialProposal, [field]: value };
+        const form = parseLikeTheStep(refs.schema_texts, JSON.stringify(shown));
+        expect(form.problem).toMatch(/could not be read/);
+        for (const fact of Object.values(form)) expect(fact).not.toMatch(/[^\P{Cc}\t\n]/u);
+        expect(parseLikeTheStep(refs.schema_decision_parse, JSON.stringify({ answer: approve, shown }))).toMatchObject({
+          verdict: "invalid", refusal: form.problem,
+        });
+      }
+    });
+  }
+
+  it("preserves tabs, joined emoji and visible JSON escapes and forwards the original values", () => {
+    const listName = "👩\u200d💻".padEnd(2000, "x");
+    const instructions = "a\tb\r\nc\nd";
+    const outputSchema = { title: "\u0001" };
+    const accepted = runFlow([approve], oas, plan({ listName, instructions, outputSchema }));
+    expect(accepted.pauses[0].inputs).toMatchObject({
+      listNameText: listName, instructionsText: "a\tb\nc\nd", outputSchemaText: JSON.stringify(outputSchema), problem: "",
+    });
+    expect(accepted.calls[1].inputs).toMatchObject({ proposedName: listName, instructions, outputSchema });
+    const refused = runFlow([approve], oas, plan({ listName: listName + "x" }));
+    expect(refused.pauses[0].inputs.problem).toBe(PLAN_CUT_SENTENCE);
+    expect(refused.pauses[0].inputs.listNameText.length).toBeLessThanOrEqual(2000);
+    expect(refused.pauses[1].inputs.refusal).toBe(PLAN_CUT_SENTENCE);
+  });
+
   it("shows and refuses an unreadable plan for every approval form", () => {
     for (const answer of approvals) {
       for (const value of [7, null, " \t\n"]) {
@@ -1035,8 +1124,8 @@ describe("the reviews show the proposal and the collection in review forms", () 
         expect(result.pauses[1].inputs.refusal).toBe(PLAN_PROBLEM);
       }
       // The flow trace requires every declared output, so exercise absent keys directly.
-      const shown = { seedUrls: ["a"], instructions: "", outputSchema: {} };
-      expect(parseLikeTheStep(refs.schema_texts, '{"seedUrls":["a"],"outputSchema":{},"instructions":""}')).toMatchObject({
+      const shown = { listName: "", seedUrls: ["a"], instructions: "", outputSchema: {} };
+      expect(parseLikeTheStep(refs.schema_texts, JSON.stringify(shown))).toMatchObject({
         plan: BAD_PLAN, problem: PLAN_PROBLEM,
       });
       expect(parseLikeTheStep(refs.schema_decision_parse, JSON.stringify({ answer, shown }))).toMatchObject({
@@ -1047,6 +1136,7 @@ describe("the reviews show the proposal and the collection in review forms", () 
 
   it("refuses unreadable proposal fields even when an answer supplies replacements", () => {
     for (const [values, reason] of [
+      [{ listName: 7 }, "The proposed list name could not be read, so the plan cannot be approved. Send it back for revision with a note, or reject the run."],
       [{ seedUrls: [] }, SEEDS_SENTENCE],
       [{ seedUrls: ["a", " "] }, SEEDS_SENTENCE],
       [{ outputSchema: [] }, SCHEMA_SENTENCE],
@@ -1089,6 +1179,7 @@ describe("the reviews show the proposal and the collection in review forms", () 
   });
 
   const original = {
+    listName: "Team",
     plan: "Read the team page.",
     seedUrls: ["https://example.test/team"],
     outputSchema: { type: "object", title: "Team" },
@@ -1097,14 +1188,47 @@ describe("the reviews show the proposal and the collection in review forms", () 
 
   it("collects the approved proposal even if the answer supplies different values", () => {
     const other = edit({
-      seedUrls: ["other"], outputSchema: {}, instructions: "other",
+      listName: "other", listNameText: "other", seedUrls: ["other"], outputSchema: {}, instructions: "other",
       seedUrlsText: "other", outputSchemaText: "{}", instructionsText: "x".repeat(2001),
     });
     for (const answer of [approve, other, JSON.stringify({ text: other, attachments: [] })]) {
       const result = runFlow([answer], oas, plan(original));
       const { seedUrls, outputSchema, instructions } = original;
-      expect(result.calls[1]).toMatchObject({ step: "collect", inputs: { seedUrls, outputSchema, instructions } });
+      expect(result.calls[1]).toMatchObject({ step: "collect", inputs: { proposedName: original.listName, seedUrls, outputSchema, instructions } });
     }
+  });
+
+  it("keeps a plan rename through a wording-only revision and collects with the name shown", () => {
+    const rename = JSON.stringify({ decision: "revise", note: "Name it Renamed", listName: "Other" });
+    const wording = JSON.stringify({ decision: "revise", note: "Shorten the plan wording" });
+    const start = { ...START_INPUTS, intent: "find founders", seedUrls: ["https://example.test/team"] };
+    const result = runFlow([rename, wording, edit({ listName: "Ignored" }), approve], oas, CANNED, start);
+    expect(result.pauses.slice(0, 3).map((p) => p.inputs.listNameText)).toEqual(["CTOs", "Renamed", "Renamed"]);
+    expect(JSON.parse(result.calls[2].inputs.previousProposal)).toEqual({ ...initialProposal, seedUrls: start.seedUrls, listName: "Renamed" });
+    expect(result.calls[3].inputs.proposedName).toBe(result.pauses[2].inputs.listNameText);
+    expect(result.calls[4].inputs.listName).toBe("Renamed");
+    const rule = refs.propose.outputs.find((o) => o.title === "listName").description;
+    expect(rule).toContain("else, on a revision, the listName of previousProposal");
+    expect(refs.propose.data.system).toContain(rule);
+  });
+
+  it("derives a name when none is supplied and lets collect derive one for an empty approved name", () => {
+    const start = { ...START_INPUTS, listName: "", intent: "find founders" };
+    expect(runFlow([], oas, CANNED, start).pauses[0].inputs.listNameText).toBe("founders");
+    const result = runFlow([approve], oas, plan({ listName: "" }), start);
+    expect(result.pauses[0].inputs.listNameText).toBe("");
+    expect(result.calls[1].inputs.proposedName).toBe("");
+    expect(result.pauses[1].inputs.listName).toBe("founders");
+  });
+
+  it("takes a submitted plan name and gives a list revision note priority over a submitted name", () => {
+    const rename = JSON.stringify({ decision: "revise", listName: "First" });
+    const revise = JSON.stringify({ decision: "revise", note: "Name it Second", listName: "First" });
+    const result = runFlow([rename, approve, revise, approve]);
+    expect(result.pauses[1].inputs.listNameText).toBe("First");
+    expect(result.pauses[2].inputs.listName).toBe("First");
+    expect(result.pauses[3].inputs.listName).toBe("Second");
+    expect(result.calls.at(-1).inputs.listName).toBe("Second");
   });
 
   it("gives the planner the whole previous proposal and a note changing only the plan wording", () => {
@@ -1117,13 +1241,14 @@ describe("the reviews show the proposal and the collection in review forms", () 
     expect(JSON.parse(result.calls[1].inputs.previousProposal)).toEqual(original);
     expect(refs.propose.data.user).toContain("{{ previousProposal }}");
     expect(refs.propose.data.system).toContain("When reviewAnswer is not empty, the person sent your previous proposal back for revision, and previousProposal is the proposal the person saw.");
-    expect(refs.propose.data.system).toContain("Return every part unchanged unless the note in reviewAnswer asks for a change.");
+    expect(refs.propose.data.system).toContain("Return every other part unchanged unless the note in reviewAnswer asks for a change.");
   });
 
-  it("refuses an approve of a proposal it cannot read, says why on every ask, and takes a revise or a reject", () => {
+  it("refuses an approve of a proposal it cannot read, says why on every ask, and takes a reject", () => {
     const unreadable = { seedUrls: [" ", 5], outputSchema: "not an object", plan: 7, listName: "", instructions: 3 };
     const first = runFlow([approve], oas, { ...CANNED, propose: unreadable });
     expect(first.pauses[0].inputs).toEqual({
+      listNameText: "",
       seedUrlsText: "",
       outputSchemaText: "",
       instructionsText: "",
@@ -1139,8 +1264,8 @@ describe("the reviews show the proposal and the collection in review forms", () 
     expect(runFlow(['{"decision":"reject"}'], oas, { ...CANNED, propose: unreadable }).messages.map((m) => m.id)).toEqual(["schema_declined"]);
   });
 
-  it("refuses an approve of a list with no name, says why, and takes a revise or a reject", () => {
-    const noName = { ...CANNED, propose: { ...CANNED.propose, listName: " " }, collect: { ...CANNED.collect, listName: " " } };
+  it("refuses an approve of a list with no name, says why, and takes a reject", () => {
+    const noName = { ...CANNED, propose: { ...initialProposal, listName: " " }, collect: { ...initialCollection, listName: " " } };
     const start = { ...START_INPUTS, listName: "" };
     const result = runFlow([approve, approve], oas, noName, start);
     expect(result.pauses.map((p) => p.step)).toEqual(["schema_gate", "list_gate", "list_gate"]);
@@ -1153,9 +1278,9 @@ describe("the reviews show the proposal and the collection in review forms", () 
     const start = { ...START_INPUTS, listName: "" };
     const canned = {
       ...CANNED,
-      propose: { ...CANNED.propose, listName: "" },
-      // collect proposes the name propose gave, or the one the revise note asks for.
-      collect: (inputs) => ({ ...CANNED.collect, listName: /Name it EU CTOs/.test(String(inputs.reviewAnswer)) ? "EU CTOs" : inputs.proposedName }),
+      propose: { ...initialProposal, listName: "" },
+      // Inject a missing name once, then let the collector handle the revision.
+      collect: (inputs, round) => round ? CANNED.collect(inputs) : { ...CANNED.collect(inputs), listName: "" },
     };
     const result = runFlow([approve, approve, '{"decision":"revise","note":"Name it EU CTOs"}', approve], oas, canned, start);
     expect(result.finished).toBe(true);
@@ -1174,11 +1299,11 @@ describe("the reviews show the proposal and the collection in review forms", () 
     const result = runFlow([answer, approve], oas, {
       ...CANNED,
       propose: (inputs, round) => {
-        if (!round) return { ...CANNED.propose, ...original };
+        if (!round) return { ...initialProposal, ...original };
         expect(inputs.reviewAnswer).toBe(answer);
         const previous = JSON.parse(inputs.previousProposal);
         expect(previous).toEqual(original);
-        return { ...CANNED.propose, ...previous, instructions };
+        return { ...initialProposal, ...previous, instructions };
       },
     });
     expect(result.calls.map((c) => c.step)).toEqual(["propose", "propose", "collect"]);
@@ -1192,7 +1317,7 @@ describe("the reviews show the proposal and the collection in review forms", () 
     const longSchema = { type: "object", properties: Object.fromEntries(Array.from({ length: 120 }, (_, i) => [`field_${i}`, { type: "string" }])) };
     const longInstructions = "Read each page slowly. ".repeat(100);
     for (const proposal of [{ seedUrls: longSeeds }, { outputSchema: longSchema }, { instructions: longInstructions }]) {
-      const canned = { ...CANNED, propose: { ...CANNED.propose, ...proposal } };
+      const canned = { ...CANNED, propose: { ...initialProposal, ...proposal } };
       const result = runFlow([approve, approve], oas, canned);
       expect(result.pauses.map((p) => p.step), JSON.stringify(Object.keys(proposal))).toEqual(["schema_gate", "schema_gate", "schema_gate"]);
       expect(result.pauses[0].inputs.problem).toBe(PLAN_CUT_SENTENCE);
@@ -1201,32 +1326,32 @@ describe("the reviews show the proposal and the collection in review forms", () 
       expect(runFlow(['{"decision":"reject"}'], oas, canned).messages.map((m) => m.id)).toEqual(["schema_declined"]);
     }
     // What fits is approved as before.
-    const fitting = runFlow([approve], oas, { ...CANNED, propose: { ...CANNED.propose, seedUrls: longSeeds.slice(0, 10), instructions: "Read each page." } });
+    const fitting = runFlow([approve], oas, { ...CANNED, propose: { ...initialProposal, seedUrls: longSeeds.slice(0, 10), instructions: "Read each page." } });
     expect(fitting.calls.map((c) => c.step)).toEqual(["propose", "collect"]);
     expect(fitting.calls[1].inputs).toMatchObject({ seedUrls: longSeeds.slice(0, 10), instructions: "Read each page." });
   });
 
   it("refuses an approve of the list while the members cannot be read, and says so on every ask", () => {
     for (const candidateMembers of ["not a list", [{ name: "A" }, "x"], null]) {
-      const collected = { ...CANNED.collect, candidateMembers };
+      const collected = { ...initialCollection, candidateMembers };
       const result = runFlow([approve, approve], oas, { ...CANNED, collect: collected });
       expect(result.pauses.map((p) => p.step)).toEqual(["schema_gate", "list_gate", "list_gate"]);
       expect(result.pauses[1].inputs).toMatchObject({ membersText: "The members could not be read.", problem: MEMBERS_SENTENCE });
       expect(result.pauses[2].inputs).toEqual({ ...result.pauses[1].inputs, refusal: expect.stringMatching(/member/i) });
       expect(result.calls.map((c) => c.step)).toEqual(["propose", "collect"]);
     }
-    const rejected = runFlow([approve, '{"decision":"reject"}'], oas, { ...CANNED, collect: { ...CANNED.collect, candidateMembers: "x" } });
+    const rejected = runFlow([approve, '{"decision":"reject"}'], oas, { ...CANNED, collect: { ...initialCollection, candidateMembers: "x" } });
     expect(rejected.messages.map((m) => m.id)).toEqual(["list_declined"]);
   });
 
   describe("review lines", () => {
     it("no dispatched run is dropped, and each shows its run id", () => {
-      const collected = { ...CANNED.collect, dispatchedRuns: [{ runId: "r-1" }, { runId: "r-2", agent: "web-scrape", status: "completed" }, {}] };
+      const collected = { ...initialCollection, dispatchedRuns: [{ runId: "r-1" }, { runId: "r-2", agent: "web-scrape", status: "completed" }, {}] };
       const result = runFlow([approve], oas, { ...CANNED, collect: collected });
       expect(result.pauses[1].inputs.dispatchedRunsText).toBe("run r-1\nweb-scrape — completed — run r-2\nRun 3");
     });
 
-    it("no value shows as two lines: every Unicode line break inside a value becomes a space", () => {
+    it("no list review value shows as two lines: every Unicode line break inside a value becomes a space", () => {
       const breaks = [0x2028, 0x2029, 0x85, 0x0d, 0x0b, 0x0c].map((n) => String.fromCodePoint(n));
       const collected = {
         candidateMembers: breaks.map((b) => ({ name: `A${b}B` })),
@@ -1234,13 +1359,11 @@ describe("the reviews show the proposal and the collection in review forms", () 
         failures: [{ rowIndex: 0, error: `x${breaks.join("")}y` }],
         listName: "Proposed list",
       };
-      const proposal = { ...CANNED.propose, seedUrls: [`https://example.test/a${breaks.join("")}b`] };
-      const result = runFlow([approve], oas, { ...CANNED, propose: proposal, collect: collected });
-      expect(result.pauses[0].inputs.seedUrlsText.split("\n")).toHaveLength(1);
+      const result = runFlow([approve], oas, { ...CANNED, collect: collected });
       expect(result.pauses[1].inputs.membersText.split("\n")).toEqual(breaks.map(() => "A B"));
       expect(result.pauses[1].inputs.dispatchedRunsText.split("\n")).toHaveLength(1);
       expect(result.pauses[1].inputs.failuresText.split("\n")).toHaveLength(1);
-      for (const fact of [result.pauses[0].inputs.seedUrlsText, ...Object.values(result.pauses[1].inputs)]) {
+      for (const fact of Object.values(result.pauses[1].inputs)) {
         expect(breaks.some((b) => fact.includes(b))).toBe(false);
       }
     });
@@ -1270,7 +1393,7 @@ describe("the reviews show the proposal and the collection in review forms", () 
     const canned = {
       ...CANNED,
       // A revise asking for a smaller list collects fewer members.
-      collect: (inputs) => ({ ...CANNED.collect, candidateMembers: /smaller/.test(String(inputs.reviewAnswer)) ? many.slice(0, 20) : many }),
+      collect: (inputs) => ({ ...CANNED.collect(inputs), candidateMembers: /smaller/.test(String(inputs.reviewAnswer)) ? many.slice(0, 20) : many }),
     };
     const result = runFlow([approve, approve, approve, '{"decision":"revise","note":"A smaller list, please"}', approve], oas, canned);
     const text = result.pauses[1].inputs.membersText;
@@ -1291,11 +1414,11 @@ describe("the reviews show the proposal and the collection in review forms", () 
   it("shows every member, one line each, when the whole list fits, and creates it", () => {
     // Exactly at the bound: the lines and their line breaks take 1900 characters.
     const fitting = Array.from({ length: 100 }, (_, i) => ({ name: `Member ${String(i).padStart(11, "0")}` }));
-    const result = runFlow([approve, approve], oas, { ...CANNED, collect: { ...CANNED.collect, candidateMembers: fitting } });
+    const result = runFlow([approve, approve], oas, { ...CANNED, collect: { ...initialCollection, candidateMembers: fitting } });
     expect(result.pauses[1].inputs.membersText.split("\n")).toEqual(fitting.map((m) => m.name));
     expect(result.calls.map((c) => c.step)).toEqual(["propose", "collect", "create"]);
     const oneMore = [...fitting, { name: "X" }];
-    expect(runFlow([approve, approve], oas, { ...CANNED, collect: { ...CANNED.collect, candidateMembers: oneMore } }).calls.map((c) => c.step)).toEqual([
+    expect(runFlow([approve, approve], oas, { ...CANNED, collect: { ...initialCollection, candidateMembers: oneMore } }).calls.map((c) => c.step)).toEqual([
       "propose",
       "collect",
     ]);
@@ -1348,9 +1471,10 @@ describe("the template reader of the step trace", () => {
         outputSchema: { title: "`", required: ["a`"] },
         instructions: "i`",
         plan: "p`",
+        listName: "n`",
         cut: "yes",
       }),
-    ).toBe('{"answer": "{}", "shown": {"seedUrls": ["u\\u0060"], "outputSchema": {"title": "\\u0060", "required": ["a\\u0060"]}, "instructions": "i\\u0060", "cut": "yes", "plan": "p\\u0060" } }');
+    ).toBe('{"answer": "{}", "shown": {"seedUrls": ["u\\u0060"], "outputSchema": {"title": "\\u0060", "required": ["a\\u0060"]}, "instructions": "i\\u0060", "cut": "yes", "plan": "p\\u0060", "listName": "n\\u0060" } }');
   });
 
   it("refuses a constant name as an assignment target", () => {
@@ -1604,7 +1728,7 @@ describe("the step trace reads the parse step the way the runtime does", () => {
   it("leaves an output that its program does not give to the output's default", () => {
     const text = '{"answer": "{}", "shown": {} }';
     expect(parseLikeTheStep(node, text)).toEqual({ verdict: "unknown", refusal: "", listName: "" });
-    expect(parseLikeTheStep(refs.schema_decision_parse, text)).toEqual({ verdict: "unknown", refusal: "", seedUrls: [], outputSchema: {}, instructions: "" });
+    expect(parseLikeTheStep(refs.schema_decision_parse, text)).toEqual({ verdict: "unknown", refusal: "", listName: "", seedUrls: [], outputSchema: {}, instructions: "" });
   });
 
   it("does not read the verdict from a text without the values shown", () => {

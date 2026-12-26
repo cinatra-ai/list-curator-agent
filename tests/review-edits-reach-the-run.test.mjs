@@ -39,7 +39,7 @@ const WIRED = [
     parse: "schema_decision_parse",
     step: "collect",
     inputs: ["seedUrls", "outputSchema", "instructions"],
-    fallback: { seedUrls: [], outputSchema: {}, instructions: "", refusal: "" },
+    fallback: { seedUrls: [], outputSchema: {}, instructions: "", refusal: "", listName: "" },
   },
   { parse: "list_decision_parse", step: "create", inputs: ["listName"], fallback: { listName: "", refusal: "" } },
 ];
@@ -89,6 +89,8 @@ describe("the parse step gives a value for every output on a text it reads", () 
     expect(sourcesOf("schema_answer_wrap", "seedUrls")).toEqual(["propose.seedUrls"]);
     expect(sourcesOf("schema_answer_wrap", "instructions")).toEqual(["propose.instructions"]);
     expect(sourcesOf("schema_answer_wrap", "cut")).toEqual(["schema_texts.cut"]);
+    expect(sourcesOf("collect", "proposedName")).toEqual(["schema_decision_parse.listName"]);
+    expect(sourcesOf("schema_answer_wrap", "listName")).toEqual(["propose.listName"]);
     expect(sourcesOf("schema_answer_wrap", "plan")).toEqual(["propose.plan"]);
     expect(sourcesOf("schema_answer_wrap", "outputSchema")).toEqual(["propose.outputSchema"]);
   });
@@ -102,7 +104,7 @@ describe("review form fields", () => {
   });
 
   for (const [gate, editable, facts] of [
-    ["schema_gate", [], ["seedUrlsText", "instructionsText", "plan", "problem", "outputSchemaText", "refusal"]],
+    ["schema_gate", [], ["listNameText", "seedUrlsText", "instructionsText", "plan", "problem", "outputSchemaText", "refusal"]],
     ["list_gate", ["listName"], ["membersText", "failuresText", "dispatchedRunsText", "problem", "refusal"]],
   ]) {
     it(`${gate} requires only the decision`, () => {

@@ -6,7 +6,7 @@ Turn a request like "Y Combinator W24 batch — get founder contacts" into a CRM
 
 **Review the plan**
 
-Approve the plan, seed pages, scrape schema and instructions as shown, or send the plan back with a note describing what to change. If any part is unreadable or cut short, send it back with a note or reject the run.
+Approve the plan, list name, seed pages, scrape schema and instructions as shown, or send the plan back with a note describing what to change. Any value the screen cannot show in full blocks approval. Send the plan back with a note or reject the run.
 
 **Review the list**
 
