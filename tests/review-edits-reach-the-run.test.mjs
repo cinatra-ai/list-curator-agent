@@ -84,15 +84,16 @@ describe("the parse step gives a value for every output on a text it reads", () 
     });
   }
 
-  it("feeds the list answer wrap the same name as its gate and checks the original plan", () => {
+  it("routes the raw proposal and collected name only to their review extractors", () => {
+    const consumers = (node, output) => edges
+      .filter((e) => e.source_node.$component_ref === node && (!output || e.source_output === output))
+      .map((e) => e.destination_node.$component_ref);
+    expect(new Set(consumers("propose"))).toEqual(new Set(["schema_texts_wrap"]));
+    expect(consumers("collect", "listName")).toEqual(["list_texts_wrap"]);
     expect(sourcesOf("list_answer_wrap", "listName")).toEqual(sourcesOf("list_gate", "listName"));
-    expect(sourcesOf("schema_answer_wrap", "seedUrls")).toEqual(["propose.seedUrls"]);
-    expect(sourcesOf("schema_answer_wrap", "instructions")).toEqual(["propose.instructions"]);
-    expect(sourcesOf("schema_answer_wrap", "cut")).toEqual(["schema_texts.cut"]);
+    expect(sourcesOf("schema_answer_wrap", "shown")).toEqual(["schema_texts.shown"]);
+    expect(sourcesOf("propose", "previousProposal")).toEqual(["schema_texts.previousProposal"]);
     expect(sourcesOf("collect", "proposedName")).toEqual(["schema_decision_parse.listName"]);
-    expect(sourcesOf("schema_answer_wrap", "listName")).toEqual(["propose.listName"]);
-    expect(sourcesOf("schema_answer_wrap", "plan")).toEqual(["propose.plan"]);
-    expect(sourcesOf("schema_answer_wrap", "outputSchema")).toEqual(["propose.outputSchema"]);
   });
 });
 

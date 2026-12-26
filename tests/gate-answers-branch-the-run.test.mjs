@@ -100,7 +100,14 @@ const GATES = [
     guarded: "collect",
     proposer: "propose",
     // The proposal as shown, and whether the review could show it in full (an approve of a cut review is refused).
-    shown: ["seedUrls", "outputSchema", "instructions", "cut", "plan", "listName"],
+    shownSource: "schema_texts",
+    proposal: {
+      seedUrls: ["https://example.org"],
+      outputSchema: { type: "object" },
+      instructions: "Collect members",
+      plan: "Read the directory",
+      listName: "New\nmembers",
+    },
     values: ["seedUrls", "outputSchema", "instructions", "refusal", "listName"],
     // An approval of a proposal that cannot be read asks the same review again (cinatra#5851).
     askedAgain: "schema_gate",
@@ -202,10 +209,28 @@ for (const gate of GATES) {
 describe("the decision step reads the parsed answer", () => {
   // What each answer does to the run is driven step by step in
   // gate-answers-drive-the-run.test.mjs; these cases name where it is read.
-  it("hands the whole answer and the values shown to the parse step as JSON without a code fence", () => {
+  it("hands the whole answer and the values shown to the parse step as JSON without a code fence", async () => {
+    const { execFileSync } = await import("node:child_process");
     const written = (name) => `{{ ${name} | tojson | replace('\`', '\\\\u0060') }}`;
     for (const gate of GATES) {
       const { wrap } = branchOf(review(gate.suffix).id);
+      if (gate.shownSource) {
+        expect(wrap.inputs).toEqual([
+          { title: "answer", type: "string" },
+          { title: "shown", type: "object" },
+        ]);
+        expect(wrap.template).toBe(`{"answer": ${written("answer")}, "shown": ${written("shown")} }`);
+        const sources = data.filter((e) => e.destination_node.$component_ref === wrap.id && e.destination_input === "shown");
+        expect(sources.map((e) => [e.source_node.$component_ref, e.source_output])).toEqual([[gate.shownSource, "shown"]]);
+        const texts = refs[gate.shownSource];
+        expect(texts.outputs).toContainEqual(expect.objectContaining({ title: "shown", type: "object" }));
+        const shown = execFileSync("jq", ["-c", texts.output_values.shown], {
+          input: JSON.stringify(gate.proposal),
+          encoding: "utf8",
+        });
+        expect(JSON.parse(shown)).toEqual({ ...gate.proposal, listName: "New members", cut: "" });
+        continue;
+      }
       expect(wrap.inputs.map((i) => i.title)).toEqual(["answer", ...gate.shown]);
       const shown = gate.shown.map((name) => `"${name}": ${written(name)}`).join(", ");
       expect(wrap.template).toBe(`{"answer": ${written("answer")}, "shown": {${shown} } }`);

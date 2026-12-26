@@ -992,25 +992,6 @@ describe("the reviews show the proposal and the collection in review forms", () 
     }
   }
 
-  it("treats invisible list names and edits as blank", () => {
-    for (const listName of ["\u200b", " \u200c\u200d "]) {
-      const blank = runFlow([approve, edit({ listName })], oas, list({ listName }), { ...START_INPUTS, listName: "" });
-      expect(blank.pauses[1].inputs).toMatchObject({ listName: "", problem: NO_NAME_SENTENCE });
-      expect(blank.pauses[2].inputs).toMatchObject({ listName: "", refusal: NO_NAME_SENTENCE });
-      const kept = runFlow([approve, edit({ listName })], oas, list({ listName: "Keep" }));
-      expect(kept.calls[2].inputs.listName).toBe("Keep");
-    }
-  });
-
-  it("cleans proposed and edited list names alike while keeping visible joined text", () => {
-    const listName = "A\u200bB\u202eC\u2028D\u2029E\u0085F\u200cG👩\u200d💻";
-    const clean = "A B C D E F\u200cG👩\u200d💻";
-    const proposed = runFlow([approve, approve], oas, list({ listName }));
-    expect(proposed.pauses[1].inputs.listName).toBe(clean);
-    expect(proposed.calls[2].inputs.listName).toBe(clean);
-    expect(runFlow([approve, edit({ listName })], oas).calls[2].inputs.listName).toBe(clean);
-  });
-
   it("refuses blank edits when no list name is shown", () => {
     for (const blank of ["", " \t\u3000"]) {
       const name = runFlow([approve, edit({ listName: blank })], oas, list({ listName: "x".repeat(2001) }));
@@ -1073,46 +1054,85 @@ describe("the reviews show the proposal and the collection in review forms", () 
 
   it("uses the same proposal checks on the form and in both approval filters", () => {
     // Each extractor output runs as a standalone jq program.
-    const definition = refs.schema_texts.output_values.problem.replace(/problem$/, "");
+    const definition = refs.schema_texts.output_values.problem.split("def nonblank: ")[1].replace(/proposal \| problem$/, "");
     expect(definition).toContain("def problem:");
     for (const key of ["verdict", "refusal"]) {
       expect(refs.schema_decision_parse.output_values[key]).toContain(definition);
     }
   });
 
-  for (const field of ["plan", "instructions", "listName", "seedUrls", "outputSchema"]) {
-    it("blocks undrawn characters in " + field + " on the form and at approval", () => {
-      const bad = ["\u200b", "a\u202eb", "a\u2028b", "a\u2029b", "a\u0085b"];
-      // JSON escapes C0 controls. The escape itself is visible.
-      if (field !== "outputSchema") bad.push("\u0001", "a\rb");
-      if (field === "listName" || field === "seedUrls") bad.push("a\tb", "a\nb", "a\r\nb");
-      if (field !== "outputSchema") bad.push("\u200c", "\u200d", " \u200c\u200d ");
-      for (const text of bad) {
-        const value = field === "seedUrls" ? [text] : field === "outputSchema" ? { title: text } : text;
-        const shown = { ...initialProposal, [field]: value };
-        const form = parseLikeTheStep(refs.schema_texts, JSON.stringify(shown));
-        expect(form.problem).toMatch(/could not be read/);
-        for (const fact of Object.values(form)) expect(fact).not.toMatch(/[^\P{Cc}\t\n]/u);
-        expect(parseLikeTheStep(refs.schema_decision_parse, JSON.stringify({ answer: approve, shown }))).toMatchObject({
-          verdict: "invalid", refusal: form.problem,
-        });
-      }
+  for (const [label, raw, multiline, single] of [
+    ["control", "\u0001", "", ""],
+    ["format", "\u202e", "", ""],
+    ["joiner", "\u200d", "", ""],
+    ["joiner on its own line", "Valid\n\u200d\n", "Valid\n\n", "Valid  "],
+    ["variation selector", "\ufe0f", "", ""],
+    ["tag", "\u{E0041}", "", ""],
+    ["filler", "\u3164", "", ""],
+    ["joined emoji", "👩\u200d💻", "👩💻", "👩💻"],
+    ["line breaks and tab", "a\r\nb\u2028c\u2029d\te\rf", "a\nb\nc\nd\tef", "a b c d ef"],
+  ]) {
+    it("uses the cleaned proposal for display, revision and collection: " + label, () => {
+      const schema = (text) => ({ nested: [{ [text]: text }, false, 3, null] });
+      const proposal = plan({
+        plan: "Plan " + raw, seedUrls: ["a", "b" + raw], listName: raw,
+        instructions: raw, outputSchema: schema(raw),
+      });
+      const answer = JSON.stringify({ decision: "revise", note: "Keep " + raw });
+      const result = runFlow([answer, approve], oas, proposal);
+      const shown = result.pauses[0].inputs;
+      expect(shown).toMatchObject({
+        plan: "Plan " + multiline, listNameText: single, seedUrlsText: "a\nb" + single,
+        instructionsText: multiline, outputSchemaText: JSON.stringify(schema(multiline)), problem: "",
+      });
+      expect(result.pauses[1].inputs).toEqual(shown);
+      expect(result.calls[1].inputs.reviewAnswer).toBe(answer);
+      const previous = JSON.parse(result.calls[1].inputs.previousProposal);
+      expect(previous).toEqual({
+        plan: shown.plan, listName: shown.listNameText, seedUrls: shown.seedUrlsText.split("\n"),
+        instructions: shown.instructionsText, outputSchema: JSON.parse(shown.outputSchemaText),
+      });
+      const { seedUrls, outputSchema, instructions, listName } = previous;
+      expect(result.calls[2].step).toBe("collect");
+      expect(result.calls[2].inputs).toMatchObject({ seedUrls, outputSchema, instructions, proposedName: listName });
+      expect(result.calls[2].inputs).not.toHaveProperty("plan");
     });
+
+    it("cleans suggested, fallback and typed names before creation: " + label, () => {
+      const name = "A" + raw + "B";
+      for (const collected of [name, " "]) {
+        const result = runFlow([approve, approve], oas, list({ listName: collected }), { ...START_INPUTS, listName: name });
+        const shown = result.pauses[1].inputs.listName;
+        expect(shown).toBe("A" + single + "B");
+        expect(result.calls[2].inputs.listName).toBe(shown);
+      }
+      const typed = runFlow([approve, edit({ listName: raw })], oas, list({ listName: "Keep" }));
+      expect(typed.calls[2].inputs.listName).toBe(single || typed.pauses[1].inputs.listName);
+      expect(runFlow([approve, edit({ listName: name })]).calls[2].inputs.listName).toBe("A" + single + "B");
+    });
+
+    if (!single) {
+      it("checks required fields after removing the " + label, () => {
+        for (const [fields, problem] of [[{ plan: raw }, PLAN_PROBLEM], [{ seedUrls: ["a", raw] }, SEEDS_SENTENCE]]) {
+          const result = runFlow([approve], oas, plan(fields));
+          expect(result.pauses[0].inputs.problem).toBe(problem);
+          expect(result.pauses[1].inputs.refusal).toBe(problem);
+        }
+        const blank = runFlow([approve, edit({ listName: raw })], oas, list({ listName: raw }), { ...START_INPUTS, listName: "" });
+        expect(blank.pauses[1].inputs).toMatchObject({ listName: "", problem: NO_NAME_SENTENCE });
+        expect(blank.pauses[2].inputs.refusal).toBe(NO_NAME_SENTENCE);
+      });
+    }
   }
 
-  it("preserves tabs, joined emoji and visible JSON escapes and forwards the original values", () => {
-    const listName = "👩\u200d💻".padEnd(2000, "x");
-    const instructions = "a\tb\r\nc\nd";
-    const outputSchema = { title: "\u0001" };
-    const accepted = runFlow([approve], oas, plan({ listName, instructions, outputSchema }));
-    expect(accepted.pauses[0].inputs).toMatchObject({
-      listNameText: listName, instructionsText: "a\tb\nc\nd", outputSchemaText: JSON.stringify(outputSchema), problem: "",
-    });
-    expect(accepted.calls[1].inputs).toMatchObject({ proposedName: listName, instructions, outputSchema });
-    const refused = runFlow([approve], oas, plan({ listName: listName + "x" }));
-    expect(refused.pauses[0].inputs.problem).toBe(PLAN_CUT_SENTENCE);
-    expect(refused.pauses[0].inputs.listNameText.length).toBeLessThanOrEqual(2000);
-    expect(refused.pauses[1].inputs.refusal).toBe(PLAN_CUT_SENTENCE);
+  it("limits the cleaned name but sends its full length back for revision", () => {
+    const fit = "x".repeat(2000);
+    const accepted = runFlow([approve], oas, plan({ listName: fit + "\u200d" }));
+    expect(accepted.calls[1].inputs.proposedName).toBe(fit);
+    const result = runFlow([approve, '{"decision":"revise","note":"Shorten"}'], oas, plan({ listName: fit + "\u200dy" }));
+    expect(result.pauses[0].inputs.listNameText).toBe(fit.slice(0, 1999) + "…");
+    expect(result.pauses[1].inputs.refusal).toBe(PLAN_CUT_SENTENCE);
+    expect(JSON.parse(result.calls[1].inputs.previousProposal).listName).toBe(fit + "y");
   });
 
   it("shows and refuses an unreadable plan for every approval form", () => {
@@ -1467,14 +1487,16 @@ describe("the template reader of the step trace", () => {
     expect(
       renderTemplate(refs.schema_answer_wrap.template, {
         answer: "{}",
-        seedUrls: ["u`"],
-        outputSchema: { title: "`", required: ["a`"] },
-        instructions: "i`",
-        plan: "p`",
-        listName: "n`",
-        cut: "yes",
+        shown: {
+          seedUrls: ["u`"],
+          outputSchema: { title: "`", required: ["a`"] },
+          instructions: "i`",
+          cut: "yes",
+          plan: "p`",
+          listName: "n`",
+        },
       }),
-    ).toBe('{"answer": "{}", "shown": {"seedUrls": ["u\\u0060"], "outputSchema": {"title": "\\u0060", "required": ["a\\u0060"]}, "instructions": "i\\u0060", "cut": "yes", "plan": "p\\u0060", "listName": "n\\u0060" } }');
+    ).toBe('{"answer": "{}", "shown": {"seedUrls": ["u\\u0060"], "outputSchema": {"title": "\\u0060", "required": ["a\\u0060"]}, "instructions": "i\\u0060", "cut": "yes", "plan": "p\\u0060", "listName": "n\\u0060"} }');
   });
 
   it("refuses a constant name as an assignment target", () => {

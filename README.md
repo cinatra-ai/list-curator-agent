@@ -6,11 +6,11 @@ Turn a request like "Y Combinator W24 batch — get founder contacts" into a CRM
 
 **Review the plan**
 
-Approve the plan, list name, seed pages, scrape schema and instructions as shown, or send the plan back with a note describing what to change. Any value the screen cannot show in full blocks approval. Send the plan back with a note or reject the run.
+Before review, characters that draw nothing of their own are removed from the proposal and list name. A joined emoji splits into its parts. The run uses what you approve as shown. To request changes, send the plan back with a note. If the proposal is too long to show in full, ask for a shorter version or reject the run.
 
 **Review the list**
 
-A blank or omitted list name keeps the last name shown, including edits after a refusal. Edits over 2000 UTF-16 units are refused and leave the name unchanged. Check the members and edit the list name before approving creation. If the proposed name exceeds 2000 characters, enter a shorter one.
+A blank or omitted list name keeps the last name shown, including edits after a refusal. Edits are cleaned the same way. Cleaned names over 2000 UTF-16 units are refused and leave the name unchanged. Check the members and edit the list name before approving creation. If the proposed name exceeds 2000 UTF-16 units, enter a shorter one.
 
 **Development:** run `node extension-kind-gate.mjs --package-root .` to validate the manifest and README. Orchestration logic: the declared `@cinatra-ai/list-curation-skill`; flow definition: `cinatra/oas.json`.
 
