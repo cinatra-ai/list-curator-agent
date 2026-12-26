@@ -797,10 +797,10 @@ const SEEDS_DEF = String.raw`def seeds: if type == "array" then map(single) else
 const PROPOSAL_DEF = String.raw`def proposal: .plan |= clean | .instructions |= clean | .seedUrls |= seeds | .outputSchema |= schema; `;
 const TEXT_DEF = String.raw`def nonblank: type == "string" and test("\\S"); `;
 const UNITS_DEF = String.raw`def units: length + ([explode[] | select(. > 65535)] | length); `;
-const LIMITED_DEF = String.raw`def limited: if units > 2000 then (reduce (.[:1999] | explode[]) as $c ({n:0, out:[]}; .n += (if $c > 65535 then 2 else 1 end) | if .n <= 1999 then .out += [$c] else . end) | .out | implode) + "…" else . end; `;
+const LIMITED_DEF = String.raw`def limited: if units > 2000 then (reduce (.[:1999] | explode[]) as $c ({n:0, out:[]}; .n += ([$c] | implode | units) | if .n <= 1999 then .out += [$c] else . end) | .out | implode) + "…" else . end; `;
 const SEED_CAP_DEF = String.raw`def capped: . as $lines | (reduce range(0; $lines | length) as $i ({out: [], n: -1, more: 0}; if .more == 0 and (.n + ($lines[$i] | units) + 1) <= 1900 then .out += [$lines[$i]] | .n += (($lines[$i] | units) + 1) else .more += 1 end)) | (.out | join("\n")) + (if .more > 0 then "\n… and \(.more) more" else "" end); `;
 const PLAN_CUT_DEF = String.raw`def cut: (.plan | type == "string" and units > 2000) or (.seedUrls | seedlist and (join("\n") | units > 1900)) or (.outputSchema | type == "object" and (tojson | units > 2000)) or (.instructions | type == "string" and units > 2000); `;
-const DISPLAY_DEF = UNITS_DEF + String.raw`def displayname: (.proposedName | single | select(nonblank)) // (.listName | single | select(nonblank)) // ""; `;
+const DISPLAY_DEF = String.raw`def displayname: (.proposedName | single | select(nonblank)) // (.listName | single | select(nonblank)) // ""; `;
 const MEMBERLIST_DEF = 'def memberlist: type == "array" and all(.[]; type == "object"); ';
 
 // The twins of the shared checks.
@@ -1009,7 +1009,7 @@ const capped = (lines, seeds = false) => {
   let n = seeds ? -1 : 0;
   let more = 0;
   for (const line of lines) {
-    const len = seeds ? line.length : codePoints(line).length;
+    const len = line.length;
     if (more === 0 && n + len + 1 <= 1900) {
       out.push(line);
       n += len + 1;
@@ -1019,7 +1019,7 @@ const capped = (lines, seeds = false) => {
 };
 const MEMBER_NAMES = ["name", "fullname", "displayname", "companyname", "accountname", "contactname", "organizationname", "organisationname", "personname", "membername"];
 
-const CAPPED_DEF = String.raw`def capped: . as $lines | (reduce range(0; $lines | length) as $i ({out: [], n: 0, more: 0}; if .more == 0 and (.n + ($lines[$i] | length) + 1) <= 1900 then .out += [$lines[$i]] | .n += (($lines[$i] | length) + 1) else .more += 1 end)) | (.out | join("\n")) + (if .more > 0 then "\n… and \(.more) more" else "" end); `;
+const CAPPED_DEF = UNITS_DEF + String.raw`def capped: . as $lines | (reduce range(0; $lines | length) as $i ({out: [], n: 0, more: 0}; if .more == 0 and (.n + ($lines[$i] | units) + 1) <= 1900 then .out += [$lines[$i]] | .n += (($lines[$i] | units) + 1) else .more += 1 end)) | (.out | join("\n")) + (if .more > 0 then "\n… and \(.more) more" else "" end); `;
 // One value per line: every Unicode line break (U+2028 and U+2029 among them) and every other control character
 // inside a value becomes a space, so one value can never show as two lines.
 const ONELINE_DEF = "def oneline: explode | map(if . < 32 or (. >= 127 and . <= 159) or . == 8232 or . == 8233 then 32 else . end) | implode; ";
@@ -1042,7 +1042,7 @@ const proposal = (x) => ({
 });
 const displayName = (x) => [x.proposedName, x.listName].map(single).find(isNonBlank) ?? "";
 const limited = (s) => s.length > 2000 ? s.slice(0, 1999).replace(/[\ud800-\udbff]$/, "") + "…" : s;
-const FITS_DEF = "def fits: (map(length + 1) | add // 0) <= 1900; ";
+const FITS_DEF = UNITS_DEF + "def fits: (map(units + 1) | add // 0) <= 1900; ";
 const MEMBERLABEL_DEF = String.raw`def memberlabel($i): . as $r | ([names[] as $n | ($r | to_entries[] | select((.key | ascii_downcase | gsub("[ _-]"; "")) == $n and (.value | nonblank)) | .value)] | .[0]) // "Member \($i + 1)"; `;
 const LIST_CUT_DEF = "def cut: .candidateMembers | memberlist and ([range(0; length) as $i | .[$i] | memberlabel($i) | oneline] | fits | not); ";
 const PLAN_SENTENCE = "The plan could not be read, so it cannot be approved. Send it back for revision with a note, or reject the run.";
@@ -1056,7 +1056,7 @@ const CHECKS_DEF = LIMITS_DEF +
   `if (.outputSchema | type == "object") then empty else "${SCHEMA_SENTENCE}" end, ` +
   `if (.instructions | type == "string") then empty else "${INSTRUCTIONS_SENTENCE}" end, ` +
   `if .cut == "yes" or cut then "${PLAN_CUT_SENTENCE}" else empty end] | join(" "); `;
-const fits = (lines) => lines.reduce((n, line) => n + codePoints(line).length + 1, 0) <= 1900;
+const fits = (lines) => lines.reduce((n, line) => n + line.length + 1, 0) <= 1900;
 const planCut = (x) =>
   (typeof x.plan === "string" && x.plan.length > 2000) ||
   (isSeedList(x.seedUrls) && x.seedUrls.join("\n").length > 1900) ||
@@ -1119,7 +1119,7 @@ const TEXT_STEPS = {
   list_texts: {
     listName: {
       default: "",
-      program: WS_DEF + NONBLANK_DEF + CLEAN_DEF + DISPLAY_DEF + 'displayname | if units > 2000 then "" else . end',
+      program: WS_DEF + NONBLANK_DEF + CLEAN_DEF + UNITS_DEF + DISPLAY_DEF + 'displayname | if units > 2000 then "" else . end',
       twin: (x) => displayName(x).length > 2000 ? "" : displayName(x),
     },
     // Why the list cannot be created: the same checks as the parse step's, of the list it would create.
@@ -1888,8 +1888,40 @@ describe("the reviews show the proposal and the collection (cinatra#5851)", () =
     expect(result.calls[3].inputs.candidateMembers).toEqual(many.slice(0, 20));
   });
 
+  // The list review budgets one line break per entry, including the last.
+  for (const [field, shown, prefix, entry] of [
+    ["candidateMembers", "membersText", "", (name) => ({ name })],
+    ["failures", "failuresText", "Row 1: ", (error) => ({ rowIndex: 0, error })],
+    ["dispatchedRuns", "dispatchedRunsText", "run ", (runId) => ({ runId })],
+  ]) {
+    it(`checks ${shown} at 1900 UTF-16 units and one above`, () => {
+      const first = "😀";
+      const last = fill(1900 - first.length - 2 * (prefix.length + 1));
+      function run(tail) {
+        const collect = { ...COLLECTED, [field]: [entry(first), entry(tail)] };
+        return runFlow([approve, approveList("CTOs")], oas, { ...CANNED, collect });
+      }
+
+      const fitting = run(last);
+      expect(fitting.pauses[1].inputs).toMatchObject({ [shown]: `${prefix}${first}\n${prefix}${last}`, problem: "" });
+      expect(fitting.calls.map((c) => c.step)).toEqual(["propose", "collect", "create"]);
+
+      const over = run(last + "x");
+      expect(over.pauses[1].inputs[shown]).toBe(`${prefix}${first}\n… and 1 more`);
+      if (field === "candidateMembers") {
+        expect(over.pauses[1].inputs.problem).toBe(MEMBERS_CUT_SENTENCE);
+        expect(over.calls.map((c) => c.step)).toEqual(["propose", "collect"]);
+        expect(over.pausedAt).toBe("list_gate");
+        expect(over.pauses[2].inputs.problem).toBe(MEMBERS_CUT_SENTENCE);
+      } else {
+        expect(over.pauses[1].inputs.problem).toBe("");
+        expect(over.calls.map((c) => c.step)).toEqual(["propose", "collect", "create"]);
+      }
+    });
+  }
+
   it("shows every member, one line each, when the whole list fits, and creates it", () => {
-    // Exactly at the bound: the lines and their line breaks take 1900 characters.
+    // Exactly at the bound: the lines and their line breaks take 1900 UTF-16 units.
     const fitting = Array.from({ length: 100 }, (_, i) => ({ name: `Member ${String(i).padStart(11, "0")}` }));
     const result = runFlow([approve, approveList("CTOs")], oas, { ...CANNED, collect: { ...COLLECTED, candidateMembers: fitting } });
     expect(result.pauses[1].inputs.membersText.split("\n")).toEqual(fitting.map((m) => m.name));
