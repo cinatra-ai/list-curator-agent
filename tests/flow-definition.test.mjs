@@ -89,6 +89,7 @@ test("the definition is an Agent Spec 26.1.0 flow that names this package", () =
   assert.equal(oas.component_type, "Flow");
   assert.equal(pkg.name, "@cinatra-ai/list-curator-agent");
   assert.equal(cinatra.packageName, pkg.name);
+  assert.equal(cinatra.version, pkg.version);
 });
 
 test("the flow asks for this model and nothing else", () => {
@@ -249,6 +250,9 @@ test("the steps run in this order and hand on these values", () => {
     "list_answer_wrap.output > list_decision_parse.text",
     "list_decision.output > list_branch.decision",
     "list_decision_parse.listName > create.listName",
+    "list_decision_parse.listName > list_answer_wrap.listName",
+    "list_decision_parse.listName > list_gate.listName",
+    "list_decision_parse.refusal > list_gate.refusal",
     "list_decision_parse.verdict > list_decision.verdict",
     "list_gate.userResponse > collect.reviewAnswer",
     "list_gate.userResponse > list_answer_wrap.answer",
@@ -265,6 +269,7 @@ test("the steps run in this order and hand on these values", () => {
     "propose.listName > collect.proposedName",
     "propose.outputSchema > schema_answer_wrap.outputSchema",
     "propose.outputSchema > schema_texts_wrap.outputSchema",
+    "propose.plan > schema_answer_wrap.plan",
     "propose.plan > schema_texts_wrap.plan",
     "propose.seedUrls > schema_answer_wrap.seedUrls",
     "propose.seedUrls > schema_texts_wrap.seedUrls",
@@ -272,6 +277,7 @@ test("the steps run in this order and hand on these values", () => {
     "schema_decision.output > schema_branch.decision",
     "schema_decision_parse.instructions > collect.instructions",
     "schema_decision_parse.outputSchema > collect.outputSchema",
+    "schema_decision_parse.refusal > schema_gate.refusal",
     "schema_decision_parse.seedUrls > collect.seedUrls",
     "schema_decision_parse.verdict > schema_decision.verdict",
     "schema_gate.userResponse > propose.reviewAnswer",
@@ -282,6 +288,7 @@ test("the steps run in this order and hand on these values", () => {
     "schema_texts.plan > schema_gate.plan",
     "schema_texts.problem > schema_gate.problem",
     "schema_texts.seedUrlsText > schema_gate.seedUrlsText",
+    "schema_texts_wrap.output > propose.previousProposal",
     "schema_texts_wrap.output > schema_texts.text",
     "start.cinatra_run_id > collect.agent_run_id",
     "start.cinatra_run_id > create.agent_run_id",
