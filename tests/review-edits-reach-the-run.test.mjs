@@ -88,12 +88,13 @@ describe("the parse step gives a value for every output on a text it reads", () 
     });
   }
 
-  it("uses proposal values as defaults even after a retry", () => {
-    for (const field of ["seedUrlsText", "instructionsText", "cut"]) {
-      expect(sourcesOf("schema_answer_wrap", field)).toEqual(["schema_texts." + field]);
+  it("feeds each answer wrap the same editable texts as its gate and checks the original plan", () => {
+    for (const [review, field] of [["schema", "seedUrlsText"], ["schema", "instructionsText"], ["list", "listName"]]) {
+      expect(sourcesOf(review + "_answer_wrap", field)).toEqual(sourcesOf(review + "_gate", field));
     }
+    expect(sourcesOf("schema_answer_wrap", "cut")).toEqual(["schema_texts.cut"]);
+    expect(sourcesOf("schema_answer_wrap", "plan")).toEqual(["propose.plan"]);
     expect(sourcesOf("schema_answer_wrap", "outputSchema")).toEqual(["propose.outputSchema"]);
-    expect(sourcesOf("list_answer_wrap", "listName")).toEqual(["list_texts.listName"]);
   });
 });
 

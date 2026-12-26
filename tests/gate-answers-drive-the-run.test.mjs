@@ -714,6 +714,8 @@ function renderLikeTheStep(node, variables) {
   return { [name]: renderTemplate(node.template, variables) };
 }
 
+const BAD_PLAN = "The plan could not be read.";
+const PLAN_PROBLEM = BAD_PLAN + " Send it back for revision with a note, or reject the run.";
 const SEEDS_SENTENCE = "The proposed seed pages could not be read. Enter at least one address before approving.";
 const SCHEMA_SENTENCE = "The proposed scrape schema could not be read, so the plan cannot be approved. Send it back for revision with a note, or reject the run.";
 const MEMBERS_SENTENCE = "The members could not be read, so this list cannot be created. Send it back for revision with a note, or reject the run.";
@@ -1013,10 +1015,98 @@ describe("the reviews show the proposal and the collection in review forms", () 
     expect(revised.pauses[2].inputs).toMatchObject({ refusal: "", seedUrlsText: "new", instructionsText: "new" });
   });
 
-  it("uses proposal defaults when edits are omitted on retry", () => {
-    const bad = edit({ seedUrlsText: "x".repeat(1901), instructionsText: "edited" });
-    const result = runFlow([bad, approve], oas, plan({ instructions: "original" }));
-    expect(result.calls[1].inputs).toMatchObject({ seedUrls: CANNED.propose.seedUrls, instructions: "original" });
+  it("checks and collects the displayed seed pages and instructions through two refusals", () => {
+    const limit = "Limit seed pages to 1900 characters.";
+    const tooLong = "x".repeat(2001);
+    const rounds = [
+      { seedUrlsText: "start", instructionsText: "original" },
+      { seedUrlsText: "a".repeat(1901), instructionsText: "first" },
+      { seedUrlsText: "b".repeat(1902), instructionsText: "second" },
+    ];
+    for (const [round, shown] of rounds.entries()) {
+      const history = rounds.slice(1, round + 1).map(edit);
+      const { seedUrlsText: pages, instructionsText: instructions } = shown;
+      const held = round ? limit : "";
+      for (const [seedUrlsText, instructionsText, nextPages, nextInstructions, refusal] of [
+        ["a\u0001b\nc", "new\u0001text", "a b\nc", "new text", ""],
+        [undefined, undefined, pages, instructions, held],
+        [" ", "\t", pages, instructions, held],
+        ["corrected", undefined, "corrected", instructions, ""],
+        ["corrected", " ", "corrected", instructions, ""],
+        [undefined, "changed", pages, "changed", held],
+        ["\u0001", undefined, " ", instructions, "Enter at least one seed page."],
+        [tooLong, undefined, pages, instructions, limit],
+        ["corrected", tooLong, "corrected", instructions, "Limit instructions to 2000 characters."],
+      ]) {
+        const result = runFlow([...history, edit({ seedUrlsText, instructionsText })], oas,
+          plan({ seedUrls: ["start"], instructions: "original" }));
+        expect(result.pauses[history.length].inputs).toMatchObject({ ...shown, refusal: held });
+        if (refusal) {
+          expect(result.pausedAt).toBe("schema_gate");
+          expect(result.pauses[round + 1].inputs).toMatchObject({ seedUrlsText: nextPages, instructionsText: nextInstructions, refusal });
+        } else {
+          expect(result.pausedAt).toBe("list_gate");
+          expect(result.calls[1].inputs).toMatchObject({ seedUrls: nextPages.split("\n"), instructions: nextInstructions });
+        }
+      }
+      const retry = runFlow([...history, edit({ seedUrlsText: "fixed", instructionsText: tooLong }), approve],
+        oas, plan({ seedUrls: ["start"], instructions: "original" }));
+      expect(retry.calls[1].inputs).toMatchObject({ seedUrls: ["fixed"], instructions });
+    }
+  });
+
+  it("checks and creates with the displayed name through two refusals", () => {
+    const limit = "Limit the list name to 2000 characters.";
+    const members = "The members could not be read.";
+    const long = "x".repeat(2001);
+    // With readable, uncut members a valid rename immediately creates the list.
+    // Only a member problem can retain two valid edits, and then no row can create.
+    for (const [proposal, edits, names, problem] of [
+      [{ listName: "start" }, [long, long + "y"], ["start", "start", "start"], ""],
+      [{ listName: long }, [" ", long], ["", "", ""], ""],
+      [{ listName: "start", candidateMembers: null }, ["first", "second"], ["start", "first", "second"], members],
+    ]) {
+      for (const [round, shown] of names.entries()) {
+        const history = edits.slice(0, round).map((listName) => edit({ listName }));
+        for (const [listName, next, reason] of [
+          ["new\nname", "new name", ""],
+          [undefined, shown, shown ? "" : NO_NAME_SENTENCE],
+          [" ", shown, shown ? "" : NO_NAME_SENTENCE],
+          ["\u0001", " ", NO_NAME_SENTENCE],
+          [long, shown, limit],
+        ]) {
+          const result = runFlow([approve, ...history, edit({ listName })], oas, list(proposal));
+          expect(result.pauses[round + 1].inputs.listName).toBe(shown);
+          const refusal = [problem, reason].filter(Boolean).join(" ");
+          if (refusal) {
+            expect(result.pausedAt).toBe("list_gate");
+            expect(result.pauses[round + 2].inputs).toMatchObject({ listName: next, refusal });
+          } else {
+            expect(result.finished).toBe(true);
+            expect(result.calls[2].inputs.listName).toBe(next);
+          }
+        }
+      }
+    }
+  });
+
+  it("shows and refuses an unreadable plan for every approval form", () => {
+    for (const answer of approvals) {
+      for (const value of [7, null, " \t\n"]) {
+        const result = runFlow([answer], oas, plan({ plan: value }));
+        expect(result.pauses[0].inputs).toMatchObject({ plan: BAD_PLAN, problem: PLAN_PROBLEM });
+        expect(result.pausedAt).toBe("schema_gate");
+        expect(result.pauses[1].inputs.refusal).toBe(BAD_PLAN);
+      }
+      // The flow trace requires every declared output, so exercise absent keys directly.
+      const shown = { seedUrlsText: "a", outputSchema: {} };
+      expect(parseLikeTheStep(refs.schema_texts, '{"seedUrls":["a"],"outputSchema":{}}')).toMatchObject({
+        plan: BAD_PLAN, problem: PLAN_PROBLEM,
+      });
+      expect(parseLikeTheStep(refs.schema_decision_parse, JSON.stringify({ answer, shown }))).toMatchObject({
+        verdict: "invalid", refusal: BAD_PLAN,
+      });
+    }
   });
 
   it("explains refusals for every approval form at both gates", () => {
@@ -1062,7 +1152,7 @@ describe("the reviews show the proposal and the collection in review forms", () 
       instructionsText: "",
       plan: "The plan could not be read.",
       refusal: "",
-      problem: `${SEEDS_SENTENCE} ${SCHEMA_SENTENCE}`,
+      problem: `${PLAN_PROBLEM} ${SEEDS_SENTENCE} ${SCHEMA_SENTENCE}`,
     });
     // The approve is refused and the same review is asked again, with the same facts and the sentence.
     expect(first.pauses.map((p) => p.step)).toEqual(["schema_gate", "schema_gate"]);
@@ -1286,9 +1376,10 @@ describe("the template reader of the step trace", () => {
         seedUrlsText: "u`",
         outputSchema: { title: "`", required: ["a`"] },
         instructionsText: "i`",
+        plan: "p`",
         cut: "yes",
       }),
-    ).toBe('{"answer": "{}", "shown": {"seedUrlsText": "u\\u0060", "outputSchema": {"title": "\\u0060", "required": ["a\\u0060"]}, "instructionsText": "i\\u0060", "cut": "yes" } }');
+    ).toBe('{"answer": "{}", "shown": {"seedUrlsText": "u\\u0060", "outputSchema": {"title": "\\u0060", "required": ["a\\u0060"]}, "instructionsText": "i\\u0060", "cut": "yes", "plan": "p\\u0060" } }');
   });
 
   it("refuses a constant name as an assignment target", () => {
