@@ -87,10 +87,22 @@ describe("the parse step gives a value for every output on a text it reads", () 
   for (const { parse, inputs, fallback } of WIRED) {
     it(`${parse} declares ${inputs.join(", ")} beside the verdict, each with a default`, () => {
       const node = refs[parse];
-      expect(Object.keys(node.output_values)).toEqual(["verdict", ...inputs]);
-      expect(node.outputs.map((o) => o.title)).toEqual(["verdict", ...inputs]);
+      expect(Object.keys(node.output_values)).toEqual(["verdict", ...inputs, "problem"]);
+      expect(node.outputs.map((o) => o.title)).toEqual(["verdict", ...inputs, "problem"]);
+      expect(node.outputs.find((o) => o.title === "problem").default).toBe("");
       for (const input of inputs) {
         expect(node.outputs.find((o) => o.title === input).default).toEqual(fallback[input]);
+      }
+    });
+  }
+
+  for (const { parse, inputs } of WIRED) {
+    it(`${parse} reads every field from the same effective record as the verdict`, () => {
+      const programs = refs[parse].output_values;
+      const definition = programs.verdict.replace(/effective \| \.verdict$/, "");
+      expect(definition.match(/def effective:/g)).toHaveLength(1);
+      for (const field of ["verdict", ...inputs, "problem"]) {
+        expect(programs[field]).toBe(definition + "effective | ." + field);
       }
     });
   }
