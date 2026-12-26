@@ -801,7 +801,7 @@ const ASTEXT_DEF =
   'def astext: (if type == "string" then gsub("\\r\\n"; "\\n") else "" end) | explode | ' +
   "map(if . == 13 or . == 11 or . == 12 or . == 133 or . == 8232 or . == 8233 then 10 elif (. < 32 and . != 10) or (. >= 127 and . <= 159) then 32 else . end) | implode; ";
 const SEEDSVALUE_DEF = String.raw`def seedsvalue: given as $g | if ($g | type) == "object" and ($g.seedUrlsText | nonblank) and $g.seedUrlsText != (.shown.seedUrls | if seedlist then map(oneline) | join("\n") else "" end) then ($g.seedUrlsText | split("\n") | map(gsub("\\A" + ws + "+|" + ws + "+\\z"; "") | select(nonblank))) else .shown.seedUrls end; `;
-const SCHEMAVALUE_DEF = 'def schemavalue: given as $g | if ($g | type) == "object" and ($g | has("outputSchemaText")) and $g.outputSchemaText != (.shown.outputSchema | tojson | oneline) then (try ($g.outputSchemaText | parsed) catch null) else .shown.outputSchema end; ';
+const SCHEMAVALUE_DEF = 'def schemavalue: given as $g | if ($g | type) == "object" and ($g | has("outputSchemaText")) then (try ($g.outputSchemaText | parsed) catch null) as $parsed | if ($parsed | type) == "object" and $g.outputSchemaText == (.shown.outputSchema | tojson | oneline) then .shown.outputSchema else $parsed end else .shown.outputSchema end; ';
 const SCHEMA_ERROR = "The submitted scrape schema must be one valid JSON object with no duplicate keys.";
 const MEMBERLIST_DEF = 'def memberlist: type == "array" and all(.[]; type == "object"); ';
 const NAMEVALUE_DEF =
@@ -826,10 +826,11 @@ const seedsValue = (g, shown) => {
 };
 const schemaValue = (g, shown) => {
   const raw = shown?.outputSchema ?? null;
-  if (!isObject(g) || !Object.hasOwn(g, "outputSchemaText") || g.outputSchemaText === oneLine(JSON.stringify(raw))) return raw;
+  if (!isObject(g) || !Object.hasOwn(g, "outputSchemaText")) return raw;
   if (typeof g.outputSchemaText !== "string") return null;
   try {
-    return strictParse(g.outputSchemaText)[0] ?? null;
+    const [parsed] = strictParse(g.outputSchemaText);
+    return isObject(parsed) && g.outputSchemaText === oneLine(JSON.stringify(raw)) ? raw : parsed ?? null;
   } catch {
     return null;
   }
@@ -1264,6 +1265,25 @@ const TEXT_STEPS = {
   },
 };
 
+// Retry fields fall back to the same display text as the initial review.
+for (const field of ["seedUrlsText", "outputSchemaText", "instructionsText"]) {
+  const display = TEXT_STEPS.schema_texts[field];
+  VALUES.schema_decision_parse[field] = {
+    default: "",
+    program: STRICT_DEF + PARSED_DEF + GIVEN_DEF +
+      `(given | if type == "object" then .${field} else null end) as $text | ` +
+      'if ($text | type) == "string" and ($text | length) > 0 and ($text | length) <= 2000 and ' +
+      '($text | explode | all(. == 9 or . == 10 or (. >= 32 and (. < 127 or . > 159)))) then $text else .shown | ' +
+      display.program + " end",
+    twin: (g, shown) => {
+      const text = g?.[field];
+      return typeof text === "string" && text.length > 0 && codePoints(text).length <= 2000 && shownInField(text) === text
+        ? text
+        : display.twin(shown ?? {});
+    },
+  };
+}
+
 /** What a text step outputs for its text: the twins of its pinned programs, over the one JSON object its wrap writes. */
 function textsLikeTheStep(node, text) {
   const outputs = TEXT_STEPS[node.id];
@@ -1502,18 +1522,18 @@ describe("the reviews show and accept edits to the proposed values", () => {
     });
   });
 
-  it("preserves raw values when fields are submitted unchanged or cleared and omitted", () => {
+  it("preserves raw values for unchanged or omitted fields and for empty seed pages and instructions", () => {
     const propose = { ...CANNED.propose, seedUrls: [" a\rb "], instructions: "a\r\nb", outputSchema: { title: "a\u0085b" } };
     const canned = { ...CANNED, propose };
     const { seedUrlsText, outputSchemaText, instructionsText } = runFlow([], oas, canned).pauses[0].inputs;
-    for (const fields of [{ seedUrlsText, outputSchemaText, instructionsText }, {}, { seedUrls: ["old"], outputSchema: {}, instructions: "old" }]) {
+    for (const fields of [{ seedUrlsText, outputSchemaText, instructionsText }, {}, { seedUrlsText: "", instructionsText: "" }, { seedUrls: ["old"], outputSchema: {}, instructions: "old" }]) {
       const result = runFlow([JSON.stringify({ decision: "approve", ...fields })], oas, canned);
       const { seedUrls, outputSchema, instructions } = propose;
       expect(result.calls[1].inputs).toMatchObject({ seedUrls, outputSchema, instructions });
     }
   });
 
-  it.each(["broken", "[]", "null", '{"a":{"x":1,"x":2}}'])("refuses schema %s and explains the retry", (outputSchemaText) => {
+  it.each(["", "broken", "[]", "null", '{"a":{"x":1,"x":2}}'])("refuses schema %s and explains the retry", (outputSchemaText) => {
     const answer = JSON.stringify({ decision: "approve", outputSchemaText });
     const result = runFlow([answer], oas);
     expect(result.calls.map((c) => c.step)).toEqual(["propose"]);
@@ -1521,9 +1541,65 @@ describe("the reviews show and accept edits to the proposed values", () => {
     expect(result.pauses[1].inputs.schemaError).toMatch(/valid JSON object.*duplicate keys/);
   });
 
-  it("does not carry a schema error into a new proposal after revision", () => {
-    const result = runFlow(['{"decision":"revise","outputSchemaText":"bad"}'], oas);
-    expect(result.pauses[1].inputs.schemaError).toBe("");
+  it("refuses unchanged schema text when flattening made two keys identical", () => {
+    const propose = { ...CANNED.propose, outputSchema: { "a\u2028b": 1, "a b": 2 } };
+    const canned = { ...CANNED, propose };
+    const { outputSchemaText } = runFlow([], oas, canned).pauses[0].inputs;
+    expect(outputSchemaText).toBe('{"a b":1,"a b":2}');
+    const result = runFlow([JSON.stringify({ decision: "approve", outputSchemaText })], oas, canned);
+    expect(result.calls.map((c) => c.step)).toEqual(["propose"]);
+    expect(result.pausedAt).toBe("schema_gate");
+    expect(result.pauses[1].inputs.schemaError).toBe(SCHEMA_ERROR);
+  });
+
+  it("refuses an explicitly empty list name even when a name was shown", () => {
+    const result = runFlow([approve, '{"decision":"approve","listName":""}'], oas);
+    expect(result.pauses[1].inputs.listName).toBe("CTOs");
+    expect(result.pausedAt).toBe("list_gate");
+    expect(result.calls.map((c) => c.step)).toEqual(["propose", "collect"]);
+  });
+
+  const edits = {
+    seedUrlsText: "https://example.test/b\nhttps://example.test/c",
+    outputSchemaText: '{"type":',
+    instructionsText: "Read\tthese\npages",
+  };
+  const refused = JSON.stringify({ decision: "approve", ...edits });
+
+  it("shows all refused edits and collects with the corrected submission", () => {
+    const corrected = JSON.stringify({ decision: "approve", ...edits, outputSchemaText: '{"type":"array"}' });
+    const result = runFlow([refused, corrected], oas);
+    expect(result.pauses[1].inputs).toMatchObject({ ...edits, schemaError: SCHEMA_ERROR });
+    expect(result.calls.map((c) => c.step)).toEqual(["propose", "collect"]);
+    expect(result.calls[1].inputs).toMatchObject({
+      seedUrls: edits.seedUrlsText.split("\n"),
+      outputSchema: { type: "array" },
+      instructions: edits.instructionsText,
+    });
+  });
+
+  it("does not carry a schema error or refused edits into a new proposal after revision", () => {
+    const revised = { ...CANNED.propose, seedUrls: ["https://example.test/new"], outputSchema: { title: "New" }, instructions: "New instructions" };
+    const result = runFlow([refused, '{"decision":"revise"}'], oas, {
+      ...CANNED,
+      propose: (_, index) => index === 0 ? CANNED.propose : revised,
+    });
+    expect(result.pauses[1].inputs.schemaError).toBe(SCHEMA_ERROR);
+    expect(result.pauses[2].inputs).toMatchObject({
+      schemaError: "",
+      seedUrlsText: revised.seedUrls[0],
+      outputSchemaText: JSON.stringify(revised.outputSchema),
+      instructionsText: revised.instructions,
+    });
+  });
+
+  it("restores proposal text for empty, oversized or unsafe retry fields", () => {
+    const propose = { ...CANNED.propose, instructions: "Read\r\ncarefully" };
+    for (const text of ["", "x".repeat(2001), "x\r", "x\u0085"]) {
+      const answer = JSON.stringify({ decision: "approve", seedUrlsText: text, outputSchemaText: text, instructionsText: text });
+      const result = runFlow([answer], oas, { ...CANNED, propose });
+      expect(result.pauses[1].inputs).toEqual({ ...result.pauses[0].inputs, schemaError: SCHEMA_ERROR });
+    }
   });
 
   it("refuses a truncated list name even if the answer gives another name", () => {
@@ -2076,7 +2152,7 @@ describe("the step trace reads the parse step the way the runtime does", () => {
   it("leaves an output that its program does not give to the output's default", () => {
     const text = '{"answer": "{}", "shown": {} }';
     expect(parseLikeTheStep(node, text)).toEqual({ verdict: "unknown", listName: "" });
-    expect(parseLikeTheStep(refs.schema_decision_parse, text)).toEqual({ verdict: "unknown", seedUrls: [], outputSchema: {}, instructions: "", schemaError: "" });
+    expect(parseLikeTheStep(refs.schema_decision_parse, text)).toEqual({ verdict: "unknown", seedUrls: [], outputSchema: {}, instructions: "", schemaError: "", seedUrlsText: "", outputSchemaText: "", instructionsText: "" });
   });
 
   it("does not read the verdict from a text without the values shown", () => {

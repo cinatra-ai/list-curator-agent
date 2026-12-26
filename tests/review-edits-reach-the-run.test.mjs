@@ -85,7 +85,7 @@ describe("the parse step gives a value for every output on a text it reads", () 
   // The pinned runtime fills an output that its jq program did not give with the
   // output's default, and refuses a step output with no default.
   for (const { parse, inputs, fallback } of WIRED) {
-    const outputs = parse === "schema_decision_parse" ? [...inputs, "schemaError"] : inputs;
+    const outputs = parse === "schema_decision_parse" ? [...inputs, "schemaError", "seedUrlsText", "outputSchemaText", "instructionsText"] : inputs;
     it(`${parse} declares ${inputs.join(", ")} beside the verdict, each with a default`, () => {
       const node = refs[parse];
       expect(Object.keys(node.output_values)).toEqual(["verdict", ...outputs]);
@@ -96,16 +96,13 @@ describe("the parse step gives a value for every output on a text it reads", () 
     });
   }
 
-  it("hands the wrap step the same values that the review showed", () => {
-    for (const field of ["seedUrls", "outputSchema"]) {
+  it("wraps the proposal and fills the review from the proposal or the last submission", () => {
+    for (const field of ["seedUrls", "outputSchema", "instructions"]) {
       expect(sourcesOf("schema_answer_wrap", field)).toEqual([`propose.${field}`]);
       // The review shows them as the texts schema_texts writes from the same proposal.
       expect(sourcesOf("schema_texts_wrap", field)).toEqual([`propose.${field}`]);
-      expect(sourcesOf("schema_gate", `${field}Text`)).toEqual([`schema_texts.${field}Text`]);
+      expect(sourcesOf("schema_gate", `${field}Text`)).toEqual([`schema_texts.${field}Text`, `schema_decision_parse.${field}Text`]);
     }
-    expect(sourcesOf("schema_texts_wrap", "instructions")).toEqual(["propose.instructions"]);
-    expect(sourcesOf("schema_gate", "instructionsText")).toEqual(["schema_texts.instructionsText"]);
-    expect(sourcesOf("schema_answer_wrap", "instructions")).toEqual(["propose.instructions"]);
     // Whether each review could show its values in full reaches its parse step, which refuses an approve otherwise.
     expect(sourcesOf("schema_answer_wrap", "cut")).toEqual(["schema_texts.cut"]);
     expect(sourcesOf("list_answer_wrap", "cut")).toEqual(["list_texts.cut"]);
@@ -136,7 +133,11 @@ describe("review form fields", () => {
         expect(field.type).toBe("string");
         expect(field.readOnly).toBeUndefined();
         expect(field["x-required"]).toBeUndefined();
-        expect(sourcesOf(gate, key)).toEqual([gate.replace("_gate", "_texts.") + key]);
+        expect(sourcesOf(gate, key)).toEqual(
+          gate === "schema_gate"
+            ? [`schema_texts.${key}`, `schema_decision_parse.${key}`]
+            : ["list_texts.listName"],
+        );
         if (key === "listName") {
           expect(field["x-multiline"]).toBeUndefined();
           expect(field.description?.length ?? 0).toBeLessThanOrEqual(80);
