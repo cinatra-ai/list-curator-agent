@@ -719,7 +719,7 @@ const SCHEMA_SENTENCE = "The proposed scrape schema could not be read, so the pl
 const MEMBERS_SENTENCE = "The members could not be read, so this list cannot be created. Send it back for revision with a note, or reject the run.";
 const NO_NAME_SENTENCE = "Enter a list name before approving.";
 const PLAN_CUT_SENTENCE =
-  "The proposal is too long to show here in full, so the plan cannot be approved. Send it back for revision with a note asking for fewer seed pages, a shorter scrape schema or shorter instructions, or reject the run.";
+  "The proposal is too long to show here in full, so the plan cannot be approved. Send it back for revision with a note asking for a shorter plan text, fewer seed pages, a shorter scrape schema or shorter instructions, or reject the run.";
 const MEMBERS_CUT_SENTENCE =
   "The members are too many to show here in full, so this list cannot be created. Send it back for revision with a note asking for a smaller list, or reject the run.";
 // ---------------------------------------------------------------------------
@@ -943,7 +943,9 @@ describe("the reviews show the proposal and the collection in review forms", () 
   const edit = (values) => JSON.stringify({ decision: "approve", ...values });
   const plan = (values) => ({ ...CANNED, propose: { ...CANNED.propose, ...values } });
   const list = (values) => ({ ...CANNED, collect: { ...CANNED.collect, ...values } });
-  const approvals = [approve, '{"approved":true}', "[Approved by operator]", JSON.stringify({ text: approve, attachments: [] })];
+  const approvals = [approve, '{"approved":true}', "[Approved by operator]"].flatMap((text) => [
+    text, JSON.stringify({ text, attachments: [] }),
+  ]);
 
   for (const [field, limit] of [["seedUrlsText", 1900], ["instructionsText", 2000]]) {
     for (const prefix of ["a", "🌱"]) {
@@ -964,13 +966,40 @@ describe("the reviews show the proposal and the collection in review forms", () 
     }
   }
 
-  it("uses shown texts for empty and omitted fields and ignores retired keys", () => {
-    for (const values of [{}, { seedUrlsText: "", instructionsText: "" }]) {
+  it("uses shown texts for blank and omitted fields and ignores retired keys", () => {
+    for (const blank of [undefined, "", " \t\n\u00a0\ufeff", " ".repeat(2001)]) {
+      const values = { seedUrlsText: blank, instructionsText: blank };
       const answer = edit({ ...values, seedUrls: ["other"], outputSchema: {}, instructions: "other", outputSchemaText: "{}" });
       const result = runFlow([answer], oas, plan({ seedUrls: [" a\tb "], instructions: "one\r\ntwo" }));
       expect(result.calls[1].inputs).toMatchObject({ seedUrls: ["a b"], instructions: "one\ntwo", outputSchema: { type: "object" } });
     }
   });
+
+  it("refuses blank edits when no seed pages or list name are shown", () => {
+    for (const blank of ["", " \t\u3000"]) {
+      const seeds = runFlow([edit({ seedUrlsText: blank })], oas, plan({ seedUrls: [] }));
+      expect(seeds.pauses[1].inputs).toMatchObject({ seedUrlsText: "", refusal: "Enter at least one seed page." });
+      const name = runFlow([approve, edit({ listName: blank })], oas, list({ listName: "x".repeat(2001) }));
+      expect(name.pauses[2].inputs).toMatchObject({ listName: "", refusal: NO_NAME_SENTENCE });
+    }
+  });
+
+  for (const prefix of ["a", "🌱"]) {
+    it("checks normalized plan text in UTF-16 units starting with " + prefix, () => {
+      const fit = (prefix + "\n").padEnd(2000, "x");
+      const proposal = fit.replace("\n", "\r\n");
+      const accepted = runFlow([approve], oas, plan({ plan: proposal }));
+      expect(accepted.pauses[0].inputs).toMatchObject({ plan: fit, problem: "" });
+      expect(accepted.calls[1].step).toBe("collect");
+      for (const answer of approvals) {
+        const refused = runFlow([answer], oas, plan({ plan: proposal + "x" }));
+        expect(refused.pauses[0].inputs).toMatchObject({ plan: fit.slice(0, 1999) + "…", problem: PLAN_CUT_SENTENCE });
+        expect(refused.pausedAt).toBe("schema_gate");
+        expect(refused.pauses[1].inputs.refusal).toBe("The proposal is too long to show in full. Send it back for revision.");
+        expect(refused.calls.map((c) => c.step)).toEqual(["propose"]);
+      }
+    });
+  }
 
   it("returns safe edits on refusal, takes corrections and resets on revision", () => {
     const bad = edit({ seedUrlsText: "x".repeat(1901), instructionsText: "a\tb\nc\u0001\u009f" });
@@ -1523,12 +1552,12 @@ describe("the step trace reads the parse step the way the runtime does", () => {
     expect(parseLikeTheStep(node, JSON.stringify({ answer: '{"decision":"approve"}', shown: { listName: "n", candidateMembers: "x" } })).verdict).toBe("invalid");
   });
 
-  it("reads an approve with no list name as invalid: one given blank, or none given and none shown", () => {
+  it("uses the shown name for blank edits and requires a name for approval", () => {
     const at = (answer, shown) => parseLikeTheStep(node, JSON.stringify({ answer, shown: { candidateMembers: [], ...shown } })).verdict;
     expect(at('{"decision":"approve"}', {})).toBe("invalid");
     expect(at('{"decision":"approve"}', { listName: " " })).toBe("invalid");
-    expect(at('{"decision":"approve","listName":" \\t "}', { listName: "n" })).toBe("invalid");
-    expect(at(envelope('{"decision":"approve","listName":""}'), { listName: "n" })).toBe("invalid");
+    expect(at('{"decision":"approve","listName":" \\t "}', { listName: "n" })).toBe("approve");
+    expect(at(envelope('{"decision":"approve","listName":""}'), { listName: "n" })).toBe("approve");
     expect(at('[Approved by operator]', {})).toBe("invalid");
     expect(at('{"decision":"approve","listName":"m"}', {})).toBe("approve");
     // A reject or a revise needs no name.

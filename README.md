@@ -6,11 +6,11 @@ Turn a natural-language ask like "Y Combinator W24 batch — get founder contact
 
 **Review the plan**
 
-Edit seed pages (one address per line, 1900 characters, line breaks included) and scrape instructions (2000 characters). Both limits count UTF-16 units. Blank fields use the proposed text. To change the read-only schema, send the plan back with a note.
+Edit seed pages (one address per line, 1900 characters, line breaks included) and scrape instructions (2000 characters). The read-only plan and schema each allow 2000 characters. All limits count UTF-16 units. Send a cut proposal back for revision with a note.
 
 **Review the list**
 
-Check the members and edit the list name before approving creation. If the proposed name exceeds 2000 characters, enter a shorter one.
+At both reviews, empty or whitespace-only edits keep the text shown. Check the members and edit the list name before approving creation. If the proposed name exceeds 2000 characters, enter a shorter one.
 
 **Development:** run `node extension-kind-gate.mjs --package-root .` to validate the manifest and README. Orchestration logic: the declared `@cinatra-ai/list-curation-skill`; flow definition: `cinatra/oas.json`.
 

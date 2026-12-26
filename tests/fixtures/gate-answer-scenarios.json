@@ -2141,11 +2141,10 @@
     ]
   },
   {
-    "name": "edits: a blank list name is no name: the list review is asked again, and an approve without a name then runs with the name shown",
+    "name": "edits: a blank list name uses the name shown",
     "answers": [
       "{\"decision\":\"approve\"}",
-      "{\"decision\":\"approve\",\"listName\":\" \\t \"}",
-      "{\"decision\":\"approve\"}"
+      "{\"decision\":\"approve\",\"listName\":\" \\t \"}"
     ],
     "runs": [
       "propose",
